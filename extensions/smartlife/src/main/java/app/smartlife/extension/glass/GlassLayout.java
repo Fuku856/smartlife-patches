@@ -1,5 +1,6 @@
 package app.smartlife.extension.glass;
 
+import android.os.Build;
 import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
@@ -121,12 +122,18 @@ final class GlassLayout implements ViewTreeObserver.OnGlobalLayoutListener {
         }
     }
 
-    /** How far the system navigation bar reaches into the host, when the app draws behind it. */
+    /**
+     * How far the system navigation bar reaches into the host, when the app draws behind it.
+     * Only the navigation bar is counted: the system window inset also holds the keyboard,
+     * which would lift the capsule above an open keyboard.
+     */
     @SuppressWarnings("deprecation")
     private int navigationBarOverlap(View host) {
         WindowInsets insets = host.getRootWindowInsets();
         if (insets == null) return 0;
-        int inset = insets.getSystemWindowInsetBottom();
+        int inset = Build.VERSION.SDK_INT >= 30
+                ? insets.getInsets(WindowInsets.Type.navigationBars()).bottom
+                : insets.getStableInsetBottom();
         if (inset <= 0) return 0;
         View root = host.getRootView();
         host.getLocationInWindow(location);
@@ -139,6 +146,12 @@ final class GlassLayout implements ViewTreeObserver.OnGlobalLayoutListener {
         for (int i = 0; i < content.getChildCount(); i++) {
             View page = content.getChildAt(i);
             if (page.getVisibility() != View.VISIBLE || page.getHeight() == 0) continue;
+            if (isVerticalScroller(page)) {
+                // The page root is the scroller itself: it takes the padding directly, and the
+                // root fallback below must not reset it on the same view.
+                if (reachesBar(page, 0)) setPadding(page, overlap, true);
+                continue;
+            }
             // The page may already carry the fallback padding, which lifts its scrollers off
             // the bottom; still count them as reaching the bar so the padding moves to them.
             Original pageOriginal = padded.get(page);
@@ -185,6 +198,13 @@ final class GlassLayout implements ViewTreeObserver.OnGlobalLayoutListener {
                     view instanceof ViewGroup && ((ViewGroup) view).getClipToPadding());
             padded.put(view, original);
         }
+        // Set the clipping even when the padding is already right: a view first padded as a
+        // page root (clip unchanged) can later turn out to be a scroller.
+        if (clip && view instanceof ViewGroup) {
+            ViewGroup group = (ViewGroup) view;
+            boolean clipToPadding = extra == 0 && original.clipToPadding;
+            if (group.getClipToPadding() != clipToPadding) group.setClipToPadding(clipToPadding);
+        }
         int expected = original.bottom + original.extra;
         if (view.getPaddingBottom() != expected) {
             // The app set its own bottom padding since; keep it as the base.
@@ -195,12 +215,11 @@ final class GlassLayout implements ViewTreeObserver.OnGlobalLayoutListener {
         original.extra = extra;
         view.setPadding(view.getPaddingLeft(), view.getPaddingTop(), view.getPaddingRight(),
                 original.bottom + extra);
-        if (clip && view instanceof ViewGroup) {
-            ((ViewGroup) view).setClipToPadding(extra == 0 && original.clipToPadding);
-        }
     }
 
+    private static final String RECYCLER_VIEW = "androidx.recyclerview.widget.RecyclerView";
     private static Method layoutManagerGetter;
+    private static Method canScrollVertically;
 
     private static boolean isVerticalScroller(View view) {
         if (view instanceof android.widget.ScrollView || view instanceof android.widget.AbsListView) {
@@ -209,26 +228,31 @@ final class GlassLayout implements ViewTreeObserver.OnGlobalLayoutListener {
         for (Class<?> type = view.getClass(); type != null && type != View.class; type = type.getSuperclass()) {
             String name = type.getName();
             if (name.equals("androidx.core.widget.NestedScrollView")) return true;
-            if (name.equals("androidx.recyclerview.widget.RecyclerView")) return isVerticalRecycler(view);
+            if (name.equals(RECYCLER_VIEW)) return isVerticalRecycler(type, view);
             if (name.startsWith("android.")) return false;
         }
         return false;
     }
 
-    private static boolean isVerticalRecycler(View recycler) {
+    /**
+     * Whether a RecyclerView ({@code recyclerType} is the androidx class itself) lays out
+     * vertically. Both methods are looked up once on the public androidx classes and called
+     * virtually: looking them up on the manager's own class fails for the package-private
+     * managers R8 leaves behind (anonymous LinearLayoutManager subclasses and the like).
+     */
+    private static boolean isVerticalRecycler(Class<?> recyclerType, View recycler) {
         try {
             Method getter = layoutManagerGetter;
-            if (getter == null || !getter.getDeclaringClass().isInstance(recycler)) {
-                Class<?> type = recycler.getClass();
-                while (!type.getName().equals("androidx.recyclerview.widget.RecyclerView")) {
-                    type = type.getSuperclass();
-                }
-                getter = type.getMethod("getLayoutManager");
+            Method vertical = canScrollVertically;
+            if (getter == null || vertical == null || getter.getDeclaringClass() != recyclerType) {
+                getter = recyclerType.getMethod("getLayoutManager");
+                vertical = Class.forName(RECYCLER_VIEW + "$LayoutManager", false,
+                        recyclerType.getClassLoader()).getMethod("canScrollVertically");
                 layoutManagerGetter = getter;
+                canScrollVertically = vertical;
             }
             Object manager = getter.invoke(recycler);
-            if (manager == null) return false;
-            return (Boolean) manager.getClass().getMethod("canScrollVertically").invoke(manager);
+            return manager != null && (Boolean) vertical.invoke(manager);
         } catch (Throwable t) {
             return false;
         }

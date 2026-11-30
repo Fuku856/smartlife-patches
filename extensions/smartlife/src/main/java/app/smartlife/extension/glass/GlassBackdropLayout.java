@@ -21,6 +21,8 @@ import android.widget.FrameLayout;
 public final class GlassBackdropLayout extends FrameLayout {
     private final boolean enabled;
     private final Recorder recorder;
+    /** Set once by LiquidGlass.install, so a later re-attach does not install it again. */
+    GlassController controller;
 
     public GlassBackdropLayout(Context context) {
         this(context, null);
@@ -32,7 +34,6 @@ public final class GlassBackdropLayout extends FrameLayout {
 
     public GlassBackdropLayout(Context context, AttributeSet attrs, int defStyleAttr) {
         super(context, attrs, defStyleAttr);
-        LiquidGlass.markPatched();
         enabled = LiquidGlass.enabled();
         recorder = enabled && Build.VERSION.SDK_INT >= 33 ? new Recorder() : null;
     }

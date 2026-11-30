@@ -8,6 +8,7 @@
  */
 package app.smartlife.extension.glass;
 
+import android.content.Context;
 import android.graphics.Canvas;
 import android.graphics.Paint;
 import android.graphics.RectF;
@@ -27,18 +28,22 @@ public final class LiquidGlass {
     static final int ACTIVE_LIGHT = 0xff207cff;
     static final int ACTIVE_DARK = 0xff4a95ff;
 
-    private static volatile boolean patched;
+    /** Bool resource the "Liquid glass navigation bar" patch adds; kept in sync with the patch. */
+    private static final String PATCHED_MARKER = "smartlife_patches_liquid_glass";
 
     private LiquidGlass() {}
 
-    /** Set when the patched layout inflates GlassBackdropLayout, i.e. the patch is applied. */
-    static void markPatched() {
-        patched = true;
-    }
-
-    /** True once the patched tab layout has been inflated in this process. */
-    public static boolean isPatched() {
-        return patched;
+    /**
+     * Whether the "Liquid glass navigation bar" patch is applied. Read from a resource the patch
+     * adds, so it does not depend on the home screen having been created in this process.
+     */
+    public static boolean isPatched(Context context) {
+        try {
+            return context.getResources().getIdentifier(
+                    PATCHED_MARKER, "bool", context.getPackageName()) != 0;
+        } catch (Throwable t) {
+            return false;
+        }
     }
 
     static boolean enabled() {
@@ -64,7 +69,9 @@ public final class LiquidGlass {
     }
 
     private static void installWhenReady(GlassBackdropLayout content) {
-        if (!(content.getParent() instanceof ViewGroup)) return;
+        // Installed once per content view: it is installed again on every attach, and the
+        // background alone is no guard (INavBar.c() may have replaced it while detached).
+        if (content.controller != null || !(content.getParent() instanceof ViewGroup)) return;
         ViewGroup host = (ViewGroup) content.getParent();
         View tabs = host.findViewById(android.R.id.tabs);
         if (!(tabs instanceof TabWidget)) {
@@ -72,10 +79,11 @@ public final class LiquidGlass {
             return;
         }
         TabWidget navigation = (TabWidget) tabs;
-        if (navigation.getBackground() instanceof GlassDrawable) return;
+        if (navigation.getBackground() instanceof GlassDrawable) return;  // Another content view.
 
         Backdrop backdrop = backdrop(content, navigation);
         GlassController controller = new GlassController(navigation, content, find(host, "tab_divider"), backdrop);
+        content.controller = controller;
         for (ViewParent parent = navigation.getParent();
                 parent instanceof ViewGroup;
                 parent = parent.getParent()) {

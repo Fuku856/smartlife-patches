@@ -187,12 +187,16 @@ environment does **not** have that scope, so the project cannot be built/verifie
   FrameLayout. On attach it finds the sibling TabWidget and installs the controller.
 - **Floating capsule** (`GlassLayout`): the content's bottom margin is set to 0; the TabWidget
   gets gravity bottom|center, 4dp padding, +6dp height, a bottom margin of 8dp plus any part of
-  the system navigation bar that overlaps the host, and a width of
+  the system navigation bar that overlaps the host (navigation-bar insets only; the system
+  window inset also holds the keyboard, which would lift the capsule above it), and a width of
   `min(host - 32dp, tabs x 96dp + 8dp)`. The divider is hidden. On every global layout the
   visible tab pages get extra bottom padding equal to the overlap: vertical scrollers
   (`ScrollView`, `AbsListView`, `NestedScrollView`, vertical `RecyclerView`, whose names R8 keeps)
   that reach the bottom get the padding with `clipToPadding=false`, so they scroll under the
-  glass; a page with no such scroller (web tabs) gets it on its root instead.
+  glass; a page whose root is itself such a scroller takes it directly, and a page with no
+  such scroller (web tabs) gets it on its root instead. `canScrollVertically` is looked up on
+  the public `RecyclerView$LayoutManager`, because R8 leaves package-private manager subclasses
+  whose own methods cannot be invoked by reflection.
 - **Differences from nich87**: the tab views are the TabWidget's direct children, so the
   TabWidget is both the surface and the item container, and the lens draws only the children
   (drawing the TabWidget would draw the glass again). There is no `setItemIconTintList`; the
@@ -202,8 +206,10 @@ environment does **not** have that scope, so the project cannot be built/verifie
   TabWidget just has 2 to 5 children. Nothing assumes a count: the capsule width, lens size and
   drag targets come from the visible children, and rebuilt tabs (`ThingFragmentTabHost.b()`
   clears them on a tab-set change) are bound again on the next pre-draw.
-- Runtime toggle `liquid_glass_navigation` (default on). The settings row is only shown when
-  `GlassBackdropLayout` has been inflated in the process (`LiquidGlass.isPatched()`), i.e. when
-  the patch is applied. The patch itself is off by default (experimental).
+- Runtime toggle `liquid_glass_navigation` (default on). The settings row is only shown when the
+  patch is applied: the patch adds the bool resource `smartlife_patches_liquid_glass` to
+  `res/values/bools.xml`, and `LiquidGlass.isPatched(Context)` looks it up. (Process state such
+  as "the layout was inflated" is not enough: a process restored straight into the Settings
+  screen has not built the home screen yet.) The patch itself is off by default (experimental).
 - Not covered: the `AppShellActivity` variant (`appshell_activity_multi_page`, a
   NoScrollViewPager with `ll_narbar`), used by some app shells instead of `FamilyHomeActivity`.

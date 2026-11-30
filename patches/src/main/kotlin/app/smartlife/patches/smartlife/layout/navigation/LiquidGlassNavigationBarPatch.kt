@@ -1,5 +1,6 @@
 package app.smartlife.patches.smartlife.layout.navigation
 
+import app.morphe.patcher.patch.ResourcePatchContext
 import app.morphe.patcher.patch.resourcePatch
 import app.smartlife.patches.smartlife.misc.fix.signature.spoofSignaturePatch
 import app.smartlife.patches.smartlife.shared.Constants.COMPATIBILITY_SMARTLIFE
@@ -11,6 +12,14 @@ import org.w3c.dom.Element
 private const val TAB_LAYOUT = "res/layout/appshell_activity_multi_page_ex.xml"
 private const val TAB_CONTENT_ID = "@android:id/tabcontent"
 private const val BACKDROP_LAYOUT = "app.smartlife.extension.glass.GlassBackdropLayout"
+private const val BOOLS = "res/values/bools.xml"
+
+/**
+ * Marks the patch as applied, so the settings screen shows the Liquid glass switch (read by
+ * `LiquidGlass.isPatched(Context)`; keep the name in sync). A resource is used instead of
+ * process state, which is not set when the process is restored straight into Settings.
+ */
+private const val PATCHED_MARKER = "smartlife_patches_liquid_glass"
 
 @Suppress("unused")
 val liquidGlassNavigationBarPatch = resourcePatch(
@@ -50,8 +59,29 @@ val liquidGlassNavigationBarPatch = resourcePatch(
         }
         if (replaced) {
             logInfo("Liquid glass navigation bar: tab content in $TAB_LAYOUT replaced with $BACKDROP_LAYOUT")
+            addPatchedMarker()
         } else {
             logWarning("Liquid glass navigation bar: no $TAB_CONTENT_ID in $TAB_LAYOUT; skipped")
         }
+    }
+}
+
+private fun ResourcePatchContext.addPatchedMarker() {
+    if (!get(BOOLS).exists()) {
+        logWarning("Liquid glass navigation bar: $BOOLS not found; the settings switch will not be shown")
+        return
+    }
+    document(BOOLS).use { document ->
+        val resources = document.documentElement
+        val bools = resources.getElementsByTagName("bool")
+        for (index in 0 until bools.length) {
+            if ((bools.item(index) as? Element)?.getAttribute("name") == PATCHED_MARKER) return@use
+        }
+        resources.appendChild(
+            document.createElement("bool").apply {
+                setAttribute("name", PATCHED_MARKER)
+                textContent = "true"
+            },
+        )
     }
 }

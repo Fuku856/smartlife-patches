@@ -97,8 +97,8 @@ public final class SmartLifeSettingsScreen {
             navHeader.setPadding(0, dp(context, 18), 0, dp(context, 2));
             root.addView(navHeader);
 
-            // Only when the "Liquid glass navigation bar" patch is applied (its layout was inflated).
-            if (LiquidGlass.isPatched()) {
+            // Only when the "Liquid glass navigation bar" patch is applied.
+            if (LiquidGlass.isPatched(context)) {
                 root.addView(toggleRow(context,
                         text("Liquid Glass", "Liquid glass"),
                         text("下部バーを、背後の画面を屈折させる浮いたガラスのカプセルにします"
