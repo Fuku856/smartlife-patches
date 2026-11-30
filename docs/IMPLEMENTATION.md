@@ -152,9 +152,14 @@ environment does **not** have that scope, so the project cannot be built/verifie
   code, not hard-coded) is replaced at method entry with
   `SmartLifeSettings.filterNavigationTabs(list)`.
 - **Tabs** (`TabConfig.name`): `thing_smart_tab` = Explore (`intelligence_bridge.SmartTabGetter`),
-  `thing_scene` = Smart, `mall` = Mall. `thing_device` (Home) and `thing_personal` (Profile, which
-  hosts the settings entry) are never removed, and fewer than two tabs is refused (the bar is
-  only shown with 2+). The cached `TabModule` from `op2.a` is not mutated (a copy is returned).
+  `thing_scene` = Smart, `mall` = Mall. Tabs are only removed from a list that has both Home
+  (`thing_device`, or `light_room_page_index` in whole-house mode) and Profile (`thing_personal`,
+  which hosts the settings entry), and those two are never removed. Counting entries is not
+  enough: `debug` and a Mall tab that is off in the region build no tab, and with one built tab
+  `apg.c` picks the single-tab shell without a bottom bar. EAA / spatial tab sets are left as
+  they are. The cached `TabModule` from `op2.a` is not mutated (a copy is returned).
+- Every builder match is hooked (R8 may duplicate it); a failure to read `TabConfig.name` at
+  runtime is logged once (`SmartLifePatches` tag) and all tabs are shown.
 - **Why no selection / restore hooks are needed** (unlike Gryphou's AppShellAdapter fix):
   `ThingFragmentTabHost.a(...)` tags each tab fragment with `String.valueOf(fragment.hashCode())`,
   so a restored process never maps an old fragment onto a different position; and a tab name
