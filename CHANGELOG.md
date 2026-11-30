@@ -1,3 +1,13 @@
+## [1.3.0-dev.1](https://github.com/Fuku856/smartlife-patches/compare/v1.2.1...v1.3.0-dev.1) (2026-11-30)
+
+### 🐛 Bug Fixes
+
+* keep Home and Profile reachable when hiding navigation tabs ([24e7e9c](https://github.com/Fuku856/smartlife-patches/commit/24e7e9c749a03f35a93fa655cba8daf7f5b712d3))
+
+### ✨ New Features
+
+* add Hide navigation tabs patch ([d6577d9](https://github.com/Fuku856/smartlife-patches/commit/d6577d951ec1ef85a0dbfea00906aebb7a0d2e95)), closes [#15](https://github.com/Fuku856/smartlife-patches/issues/15)
+
 ## [1.2.1](https://github.com/Fuku856/smartlife-patches/compare/v1.2.0...v1.2.1) (2026-11-19)
 
 ### 🐛 Bug Fixes
