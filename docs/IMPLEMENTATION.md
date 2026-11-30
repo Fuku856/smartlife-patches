@@ -143,3 +143,26 @@ environment does **not** have that scope, so the project cannot be built/verifie
   `FindMoreDataSource.buildAllPitList` (the only builder of the home "おすすめ" cards) to return
   an empty list.
 - Settings screen is now localized (Japanese when the device language is Japanese).
+
+## 2026-11-30: Hide navigation tabs (#15)
+- **Hook**: the app-shell navigation-bar builder (`np2.a(FragmentActivity)V` in 7.12.6),
+  matched by the strings `"invalid tab config"` / `"no tab for single config"`. Every path that
+  builds the home tabs goes through it (`np2.<init>` from `tab_config.json`, and `apg.d` for the
+  whole-house / EAA / spatial tab sets), so its `List<TabConfig>` field (name taken from the
+  code, not hard-coded) is replaced at method entry with
+  `SmartLifeSettings.filterNavigationTabs(list)`.
+- **Tabs** (`TabConfig.name`): `thing_smart_tab` = Explore (`intelligence_bridge.SmartTabGetter`),
+  `thing_scene` = Smart, `mall` = Mall. Tabs are only removed from a list that has both Home
+  (`thing_device`, or `light_room_page_index` in whole-house mode) and Profile (`thing_personal`,
+  which hosts the settings entry), and those two are never removed. Counting entries is not
+  enough: `debug` and a Mall tab that is off in the region build no tab, and with one built tab
+  `apg.c` picks the single-tab shell without a bottom bar. EAA / spatial tab sets are left as
+  they are. The cached `TabModule` from `op2.a` is not mutated (a copy is returned).
+- Every builder match is hooked (R8 may duplicate it); a failure to read `TabConfig.name` at
+  runtime is logged once (`SmartLifePatches` tag) and all tabs are shown.
+- **Why no selection / restore hooks are needed** (unlike Gryphou's AppShellAdapter fix):
+  `ThingFragmentTabHost.a(...)` tags each tab fragment with `String.valueOf(fragment.hashCode())`,
+  so a restored process never maps an old fragment onto a different position; and a tab name
+  that is no longer present (intent `tab` extra, deep link) resolves to -1, which `vp2.c(I)`
+  clamps to 0 (Home).
+- Runtime toggles `hide_nav_explore` / `hide_nav_smart` / `hide_nav_mall`, default off (shown).

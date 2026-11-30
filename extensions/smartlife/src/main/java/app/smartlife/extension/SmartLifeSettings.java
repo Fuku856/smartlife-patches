@@ -3,8 +3,12 @@ package app.smartlife.extension;
 import android.app.Application;
 import android.content.Context;
 import android.content.SharedPreferences;
+import android.util.Log;
 
+import java.lang.reflect.Field;
+import java.util.ArrayList;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 
@@ -20,10 +24,23 @@ import java.util.concurrent.ConcurrentHashMap;
 @SuppressWarnings("unused")
 public final class SmartLifeSettings {
     private static final String PREFS = "smartlife_patches";
+    private static final String LOG_TAG = "SmartLifePatches";
     static final String KEY_HIDE_AI = "hide_ai_assistant";
     static final String KEY_HIDE_HOME_RECOMMENDATIONS = "hide_home_recommendations";
     static final String KEY_HIDE_SMART_APP_TAB = "hide_smart_app_tab";
     static final String KEY_HIDE_SCENE_RECOMMENDATIONS = "hide_scene_recommendations";
+    static final String KEY_HIDE_NAV_EXPLORE = "hide_nav_explore";
+    static final String KEY_HIDE_NAV_SMART = "hide_nav_smart";
+    static final String KEY_HIDE_NAV_MALL = "hide_nav_mall";
+
+    /** TabConfig.name of the navigation-bar tabs, as in assets/tab_config.json. */
+    private static final String TAB_HOME = "thing_device";
+    /** Home of the whole-house tab set, which replaces thing_device there. */
+    private static final String TAB_HOME_LIGHT_ROOM = "light_room_page_index";
+    private static final String TAB_SMART = "thing_scene";
+    private static final String TAB_EXPLORE = "thing_smart_tab";
+    private static final String TAB_MALL = "mall";
+    private static final String TAB_PROFILE = "thing_personal";
 
     private static Context appContext;
 
@@ -132,6 +149,80 @@ public final class SmartLifeSettings {
             copy.remove(key);
             return copy;
         } catch (Throwable t) {
+            return tabs;
+        }
+    }
+
+    /** Navigation bar: hide the Explore tab. Default: shown. */
+    public static boolean hideNavExplore() {
+        return cachedToggle(KEY_HIDE_NAV_EXPLORE, false);
+    }
+
+    /** Navigation bar: hide the Smart (scenes / automation) tab. Default: shown. */
+    public static boolean hideNavSmart() {
+        return cachedToggle(KEY_HIDE_NAV_SMART, false);
+    }
+
+    /** Navigation bar: hide the Mall tab. Default: shown. */
+    public static boolean hideNavMall() {
+        return cachedToggle(KEY_HIDE_NAV_MALL, false);
+    }
+
+    private static Field tabNameField;
+
+    private static String tabName(Object tab) throws ReflectiveOperationException {
+        Field field = tabNameField;
+        if (field == null || field.getDeclaringClass() != tab.getClass()) {
+            field = tab.getClass().getField("name");
+            tabNameField = field;
+        }
+        Object name = field.get(tab);
+        return name instanceof String ? (String) name : null;
+    }
+
+    private static boolean isHiddenTab(String name) {
+        if (TAB_EXPLORE.equals(name)) return hideNavExplore();
+        if (TAB_SMART.equals(name)) return hideNavSmart();
+        if (TAB_MALL.equals(name)) return hideNavMall();
+        return false;
+    }
+
+    private static boolean navFilterFailureLogged;
+
+    /**
+     * Called at the start of the navigation-bar builder with its tab list (TabConfig objects).
+     * Returns a copy without the tabs whose toggle is on; the app caches the parsed
+     * tab_config.json, so its list is never mutated.
+     *
+     * Tabs are only removed from a list that has both Home and Profile, which are never removed
+     * themselves. Counting entries is not enough: entries such as "debug" or a Mall tab that is
+     * off in the region build no tab, and a single built tab makes the app drop the bottom bar,
+     * which would also hide Profile and so the way back to this setting. Tab sets without both
+     * (EAA, spatial) are left as they are. The original list is also returned
+     * if anything goes wrong; that is logged once.
+     */
+    @SuppressWarnings({"rawtypes", "unchecked"})
+    public static List filterNavigationTabs(List tabs) {
+        try {
+            if (tabs == null || tabs.isEmpty()) return tabs;
+            if (!hideNavExplore() && !hideNavSmart() && !hideNavMall()) return tabs;
+            boolean hasHome = false;
+            boolean hasProfile = false;
+            List copy = new ArrayList(tabs.size());
+            for (Object tab : tabs) {
+                String name = tab == null ? null : tabName(tab);
+                if (TAB_HOME.equals(name) || TAB_HOME_LIGHT_ROOM.equals(name)) hasHome = true;
+                if (TAB_PROFILE.equals(name)) hasProfile = true;
+                if (isHiddenTab(name)) continue;
+                copy.add(tab);
+            }
+            if (!hasHome || !hasProfile || copy.size() == tabs.size()) return tabs;
+            return copy;
+        } catch (Throwable t) {
+            if (!navFilterFailureLogged) {
+                navFilterFailureLogged = true;
+                Log.w(LOG_TAG, "Navigation tabs were not filtered; showing all tabs", t);
+            }
             return tabs;
         }
     }

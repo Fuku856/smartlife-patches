@@ -88,6 +88,32 @@ public final class SmartLifeSettingsScreen {
                             "Hide the recommended scenes under the automation and tap-to-run lists."),
                     SmartLifeSettings.KEY_HIDE_SCENE_RECOMMENDATIONS, true));
 
+            TextView navHeader = new TextView(context);
+            navHeader.setText(text("ナビゲーションバー", "Navigation bar"));
+            navHeader.setTextSize(13);
+            navHeader.setAlpha(0.7f);
+            navHeader.setPadding(0, dp(context, 18), 0, dp(context, 2));
+            root.addView(navHeader);
+
+            root.addView(toggleRow(context,
+                    text("Explore（発見）タブを非表示", "Hide Explore tab"),
+                    text("下部バーから Explore（発見）タブを取り除きます。",
+                            "Remove the Explore tab from the bottom bar."),
+                    SmartLifeSettings.KEY_HIDE_NAV_EXPLORE, false));
+
+            root.addView(toggleRow(context,
+                    text("スマートタブを非表示", "Hide Smart tab"),
+                    text("下部バーからスマートタブを取り除きます。シーン・自動化の画面に入れなくなります。",
+                            "Remove the Smart tab from the bottom bar. Scenes and automations "
+                                    + "can no longer be opened."),
+                    SmartLifeSettings.KEY_HIDE_NAV_SMART, false));
+
+            root.addView(toggleRow(context,
+                    text("Mall タブを非表示", "Hide Mall tab"),
+                    text("下部バーから Mall（ショップ）タブを取り除きます（表示される地域のみ）。",
+                            "Remove the Mall (shop) tab from the bottom bar, where it is shown."),
+                    SmartLifeSettings.KEY_HIDE_NAV_MALL, false));
+
             TextView note = new TextView(context);
             note.setText(text(
                     "変更はアプリを完全に終了して再起動すると反映されます。"
