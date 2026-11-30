@@ -32,6 +32,7 @@ public final class SmartLifeSettings {
     static final String KEY_HIDE_NAV_EXPLORE = "hide_nav_explore";
     static final String KEY_HIDE_NAV_SMART = "hide_nav_smart";
     static final String KEY_HIDE_NAV_MALL = "hide_nav_mall";
+    static final String KEY_LIQUID_GLASS_NAV = "liquid_glass_navigation";
 
     /** TabConfig.name of the navigation-bar tabs, as in assets/tab_config.json. */
     private static final String TAB_HOME = "thing_device";
@@ -151,6 +152,14 @@ public final class SmartLifeSettings {
         } catch (Throwable t) {
             return tabs;
         }
+    }
+
+    /**
+     * Navigation bar: draw it as a floating liquid glass capsule. Only has an effect when the
+     * "Liquid glass navigation bar" patch is applied. Default: on.
+     */
+    public static boolean liquidGlassNavigation() {
+        return cachedToggle(KEY_LIQUID_GLASS_NAV, true);
     }
 
     /** Navigation bar: hide the Explore tab. Default: shown. */

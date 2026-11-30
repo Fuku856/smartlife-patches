@@ -166,3 +166,44 @@ environment does **not** have that scope, so the project cannot be built/verifie
   that is no longer present (intent `tab` extra, deep link) resolves to -1, which `vp2.c(I)`
   clamps to 0 (Home).
 - Runtime toggles `hide_nav_explore` / `hide_nav_smart` / `hide_nav_mall`, default off (shown).
+
+## 2026-11-30: Liquid glass navigation bar (#16)
+- Ported from the "Liquid Glass bottom bar" patch of
+  [nich87-patches](https://github.com/Nich87/nich87-patches) (GPLv3, commit `ecf87ae`). No
+  third-party library: framework `RenderNode` + `RenderEffect.createRuntimeShaderEffect` with
+  AGSL `RuntimeShader`s (`GlassShaders`: downsample, 13-tap mip, regular surface, lens, lens
+  content). Refraction needs Android 13 (API 33); below that `GlassDrawable` draws a translucent
+  capsule. The Apple Music mini-player / Now Playing parts are not ported.
+- **Layout** (`appshell_activity_multi_page_ex.xml`, same in 7.12.0 and 7.12.6):
+  `ThingFragmentTabHost > FrameLayout > [@android:id/tabcontent (marginBottom = tab height),
+  tab_divider, TabWidget @android:id/tabs]`. The content sat above the bar, so nothing was
+  behind it to refract.
+- **Patch**: a resource patch only. It renames the `@android:id/tabcontent` FrameLayout to
+  `app.smartlife.extension.glass.GlassBackdropLayout` (a FrameLayout). No bytecode hook, so no
+  obfuscated names are involved. `TabHost.setup()` still finds it by id.
+- **Backdrop**: with the toggle on and API 33+, `GlassBackdropLayout.dispatchDraw` records its
+  children into its own `RenderNode` and draws that node (the BlurView v3 `BlurTarget` technique,
+  which is what nich87 read from Apple Music by reflection). With the toggle off it is a plain
+  FrameLayout. On attach it finds the sibling TabWidget and installs the controller.
+- **Floating capsule** (`GlassLayout`): the content's bottom margin is set to 0; the TabWidget
+  gets gravity bottom|center, 4dp padding, +6dp height, a bottom margin of 8dp plus any part of
+  the system navigation bar that overlaps the host, and a width of
+  `min(host - 32dp, tabs x 96dp + 8dp)`. The divider is hidden. On every global layout the
+  visible tab pages get extra bottom padding equal to the overlap: vertical scrollers
+  (`ScrollView`, `AbsListView`, `NestedScrollView`, vertical `RecyclerView`, whose names R8 keeps)
+  that reach the bottom get the padding with `clipToPadding=false`, so they scroll under the
+  glass; a page with no such scroller (web tabs) gets it on its root instead.
+- **Differences from nich87**: the tab views are the TabWidget's direct children, so the
+  TabWidget is both the surface and the item container, and the lens draws only the children
+  (drawing the TabWidget would draw the glass again). There is no `setItemIconTintList`; the
+  lens ink is the selected tab label's current color (the app's theme color). `INavBar.c()` can
+  reset the TabWidget background, so the glass is put back on pre-draw.
+- **With "Hide navigation tabs" (#15)**: tabs are filtered before views are built, so the
+  TabWidget just has 2 to 5 children. Nothing assumes a count: the capsule width, lens size and
+  drag targets come from the visible children, and rebuilt tabs (`ThingFragmentTabHost.b()`
+  clears them on a tab-set change) are bound again on the next pre-draw.
+- Runtime toggle `liquid_glass_navigation` (default on). The settings row is only shown when
+  `GlassBackdropLayout` has been inflated in the process (`LiquidGlass.isPatched()`), i.e. when
+  the patch is applied. The patch itself is off by default (experimental).
+- Not covered: the `AppShellActivity` variant (`appshell_activity_multi_page`, a
+  NoScrollViewPager with `ll_narbar`), used by some app shells instead of `FamilyHomeActivity`.

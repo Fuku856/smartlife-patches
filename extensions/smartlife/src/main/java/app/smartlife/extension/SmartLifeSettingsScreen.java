@@ -13,6 +13,8 @@ import android.widget.Toast;
 
 import java.util.Locale;
 
+import app.smartlife.extension.glass.LiquidGlass;
+
 /**
  * A self-contained "SmartLife Patches" settings screen, built programmatically so it needs no
  * bundled resources. Shown from the two injected entry points (long-press the settings button in
@@ -94,6 +96,17 @@ public final class SmartLifeSettingsScreen {
             navHeader.setAlpha(0.7f);
             navHeader.setPadding(0, dp(context, 18), 0, dp(context, 2));
             root.addView(navHeader);
+
+            // Only when the "Liquid glass navigation bar" patch is applied (its layout was inflated).
+            if (LiquidGlass.isPatched()) {
+                root.addView(toggleRow(context,
+                        text("Liquid Glass", "Liquid glass"),
+                        text("下部バーを、背後の画面を屈折させる浮いたガラスのカプセルにします"
+                                        + "（屈折は Android 13 以降）。",
+                                "Show the bottom bar as a floating glass capsule that refracts the "
+                                        + "screen behind it (refraction needs Android 13 or newer)."),
+                        SmartLifeSettings.KEY_LIQUID_GLASS_NAV, true));
+            }
 
             root.addView(toggleRow(context,
                     text("Explore（発見）タブを非表示", "Hide Explore tab"),
