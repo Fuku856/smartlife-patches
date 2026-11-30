@@ -192,6 +192,16 @@ environment does **not** have that scope, so the project cannot be built/verifie
   when liquid glass is on and the view belongs to the patched layout; other themed views (lists,
   icons, backgrounds) are unchanged. The content's bottom margin is also kept at 0 on every
   layout pass.
+- **AI entry** (only while "Hide AI assistant" is off; home and smart tabs): `z7k`
+  (HeyEntryHostController) adds a FrameLayout `hometab_hey_entry_host` to `fl_main` with
+  gravity bottom, elevation 12dp and a bottom margin of the TabWidget height (re-set by a
+  layout listener on the TabWidget), so it overlapped the lifted capsule. `GlassLayout` sets
+  that margin to the distance from `fl_main`'s bottom to the capsule top, stacking the entry on
+  the capsule like Apple Music's mini player, and the page padding counts the entry too. The
+  app also pads its registered "retreat target" lists by the entry height and re-sets that on
+  every layout through an OnLayoutChangeListener stored as a tag under the host id; that
+  listener is removed (the tag is kept so it is not added again) and those lists get the glass
+  padding from 0 instead of on top of the app's.
 - **Backdrop**: with the toggle on and API 33+, `GlassBackdropLayout.dispatchDraw` records its
   children into its own `RenderNode` and draws that node (the BlurView v3 `BlurTarget` technique,
   which is what nich87 read from Apple Music by reflection). With the toggle off it is a plain

@@ -34,6 +34,8 @@ final class GlassLayout implements ViewTreeObserver.OnGlobalLayoutListener {
     private static final float SCRIM_MIN_ELEVATION = 1000f;
     /** More consecutive layout passes that change something than this means a fight. */
     private static final int MAX_CHANGING_PASSES = 20;
+    /** Id of the FrameLayout the app puts the AI entry in (HeyEntryHostController). */
+    private static final String AI_ENTRY_HOST = "hometab_hey_entry_host";
 
     private final TabWidget navigation;
     private final GlassBackdropLayout content;
@@ -45,6 +47,10 @@ final class GlassLayout implements ViewTreeObserver.OnGlobalLayoutListener {
     private final int[] rootLocation = new int[2];
     /** Original bottom padding and clipToPadding of each padded view. */
     private final Map<View, Original> padded = new WeakHashMap<>();
+    /** Lists whose AI-entry padding listener was removed (see takeOverRetreatTarget). */
+    private final Map<View, Boolean> releasedRetreatTargets = new WeakHashMap<>();
+    /** Resource id of the AI entry host; 0 before it is looked up, NO_ID if missing. */
+    private int aiEntryId;
     private ViewTreeObserver observer;
     private boolean applied;
     private int changingPasses;
@@ -116,8 +122,9 @@ final class GlassLayout implements ViewTreeObserver.OnGlobalLayoutListener {
             lastChange = null;
             boolean changed = freeSystemBarArea();
             changed |= layoutCapsule();
+            changed |= stackAiEntry();
             if (!changed && navigation.getHeight() > 0) {
-                changed = updatePadding(Math.max(0, content.getBottom() - navigation.getTop()));
+                changed = updatePadding(coveredHeight());
             }
             guardAgainstLoops(changed);
         } catch (Throwable t) {
@@ -127,6 +134,81 @@ final class GlassLayout implements ViewTreeObserver.OnGlobalLayoutListener {
 
     private void changed(String what) {
         if (lastChange == null) lastChange = what;
+    }
+
+    /**
+     * The "Hey Tuya" AI entry (shown on the home and smart tabs while "Hide AI assistant" is
+     * off): a FrameLayout the app adds to fl_main with gravity bottom and a bottom margin of the
+     * tab bar height, so it sits on top of the stock bar. Null when it is not shown.
+     */
+    private View aiEntry() {
+        if (aiEntryId == 0) {
+            aiEntryId = navigation.getResources().getIdentifier(
+                    AI_ENTRY_HOST, "id", navigation.getContext().getPackageName());
+            if (aiEntryId == 0) aiEntryId = View.NO_ID;
+        }
+        if (aiEntryId == View.NO_ID) return null;
+        View entry = navigation.getRootView().findViewById(aiEntryId);
+        return entry != null && entry.getVisibility() == View.VISIBLE ? entry : null;
+    }
+
+    /**
+     * Stacks the AI entry right on top of the floating capsule, like Apple Music's mini player
+     * above its glass tab bar. The app only knows the bar height, which leaves the entry
+     * overlapping the lifted capsule. It puts its margin back when the tab bar is laid out
+     * again; this just corrects it on the next pass.
+     */
+    private boolean stackAiEntry() {
+        View entry = aiEntry();
+        if (entry == null || navigation.getHeight() == 0
+                || !(entry.getLayoutParams() instanceof FrameLayout.LayoutParams)
+                || !(entry.getParent() instanceof View)
+                || !(navigation.getParent() instanceof View)) return false;
+        View parent = (View) entry.getParent();
+        parent.getLocationInWindow(location);
+        int parentBottom = location[1] + parent.getHeight() - parent.getPaddingBottom();
+        // From the layout position, not the drawn one: the capsule may be scaled while pressed.
+        ((View) navigation.getParent()).getLocationInWindow(rootLocation);
+        int barTop = rootLocation[1] + navigation.getTop();
+        int margin = Math.max(0, parentBottom - barTop);
+        FrameLayout.LayoutParams params = (FrameLayout.LayoutParams) entry.getLayoutParams();
+        if (params.bottomMargin == margin) return false;
+        params.bottomMargin = margin;
+        entry.setLayoutParams(params);
+        changed("AI entry position");
+        return true;
+    }
+
+    /**
+     * How far the floating capsule, and the AI entry above it, reach into the tab content from
+     * its bottom edge.
+     */
+    private int coveredHeight() {
+        int covered = content.getBottom() - navigation.getTop();
+        View entry = aiEntry();
+        if (entry != null && entry.getHeight() > 0) {
+            entry.getLocationInWindow(location);
+            content.getLocationInWindow(rootLocation);
+            covered = Math.max(covered, rootLocation[1] + content.getHeight() - location[1]);
+        }
+        return Math.max(0, covered);
+    }
+
+    /**
+     * The app pads the lists it registers as "retreat targets" by the AI entry height itself,
+     * and an OnLayoutChangeListener (stored as a tag under the entry host id) puts that value
+     * back on every layout, which would fight the padding here. That listener is removed (the
+     * tag stays, so the app does not add it again) and the list is padded from 0 instead: the
+     * padding here already covers the entry. Returns true for such a list.
+     */
+    private boolean takeOverRetreatTarget(View view) {
+        if (aiEntryId == 0 || aiEntryId == View.NO_ID) return false;
+        Object listener = view.getTag(aiEntryId);
+        if (!(listener instanceof View.OnLayoutChangeListener)) return false;
+        if (releasedRetreatTargets.put(view, Boolean.TRUE) == null) {
+            view.removeOnLayoutChangeListener((View.OnLayoutChangeListener) listener);
+        }
+        return true;
     }
 
     /**
@@ -350,9 +432,11 @@ final class GlassLayout implements ViewTreeObserver.OnGlobalLayoutListener {
     private boolean setPadding(View view, int extra, boolean clip) {
         boolean changed = false;
         Original original = padded.get(view);
+        if (original == null && extra == 0) return false;
+        // The app's own AI-entry padding is replaced, not added to: ours already covers it.
+        boolean retreat = takeOverRetreatTarget(view);
         if (original == null) {
-            if (extra == 0) return false;
-            original = new Original(view.getPaddingBottom(),
+            original = new Original(retreat ? 0 : view.getPaddingBottom(),
                     view instanceof ViewGroup && ((ViewGroup) view).getClipToPadding());
             padded.put(view, original);
         }
@@ -369,8 +453,9 @@ final class GlassLayout implements ViewTreeObserver.OnGlobalLayoutListener {
         }
         int expected = original.bottom + original.extra;
         if (view.getPaddingBottom() != expected) {
-            // The app set its own bottom padding since; keep it as the base.
-            original.bottom = view.getPaddingBottom();
+            // The app set its own bottom padding since; keep it as the base (but not the
+            // AI-entry padding, which the app still sets when the entry changes size).
+            if (!retreat) original.bottom = view.getPaddingBottom();
         } else if (original.extra == extra) {
             return changed;
         }
