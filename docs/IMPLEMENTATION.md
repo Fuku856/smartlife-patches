@@ -143,3 +143,21 @@ environment does **not** have that scope, so the project cannot be built/verifie
   `FindMoreDataSource.buildAllPitList` (the only builder of the home "おすすめ" cards) to return
   an empty list.
 - Settings screen is now localized (Japanese when the device language is Japanese).
+
+## 2026-11-30: Hide navigation tabs (#15)
+- **Hook**: the app-shell navigation-bar builder (`np2.a(FragmentActivity)V` in 7.12.6),
+  matched by the strings `"invalid tab config"` / `"no tab for single config"`. Every path that
+  builds the home tabs goes through it (`np2.<init>` from `tab_config.json`, and `apg.d` for the
+  whole-house / EAA / spatial tab sets), so its `List<TabConfig>` field (name taken from the
+  code, not hard-coded) is replaced at method entry with
+  `SmartLifeSettings.filterNavigationTabs(list)`.
+- **Tabs** (`TabConfig.name`): `thing_smart_tab` = Explore (`intelligence_bridge.SmartTabGetter`),
+  `thing_scene` = Smart, `mall` = Mall. `thing_device` (Home) and `thing_personal` (Profile, which
+  hosts the settings entry) are never removed, and fewer than two tabs is refused (the bar is
+  only shown with 2+). The cached `TabModule` from `op2.a` is not mutated (a copy is returned).
+- **Why no selection / restore hooks are needed** (unlike Gryphou's AppShellAdapter fix):
+  `ThingFragmentTabHost.a(...)` tags each tab fragment with `String.valueOf(fragment.hashCode())`,
+  so a restored process never maps an old fragment onto a different position; and a tab name
+  that is no longer present (intent `tab` extra, deep link) resolves to -1, which `vp2.c(I)`
+  clamps to 0 (Home).
+- Runtime toggles `hide_nav_explore` / `hide_nav_smart` / `hide_nav_mall`, default off (shown).
