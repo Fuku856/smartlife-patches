@@ -1,9 +1,11 @@
 package app.smartlife.extension.glass;
 
 import android.os.Build;
+import android.util.Log;
 import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
+import android.view.ViewParent;
 import android.view.ViewTreeObserver;
 import android.view.WindowInsets;
 import android.widget.FrameLayout;
@@ -22,28 +24,42 @@ import java.util.WeakHashMap;
  * page root instead, so nothing ends up hidden under the bar.
  */
 final class GlassLayout implements ViewTreeObserver.OnGlobalLayoutListener {
-    private static final float SIDE_MARGIN_DP = 16f;
-    private static final float BOTTOM_GAP_DP = 8f;
     private static final float PADDING_DP = 4f;
-    private static final float EXTRA_HEIGHT_DP = 6f;
+    /** Capsule height, about the same as the Apple Music glass bar. */
+    private static final float MIN_HEIGHT_DP = 64f;
+    /** Upper bound for the height taken from the tab views, in case one measures oddly. */
+    private static final float MAX_HEIGHT_DP = 112f;
     private static final float MAX_ITEM_WIDTH_DP = 96f;
+    /** Views the app adds over the system navigation bar have at least this elevation. */
+    private static final float SCRIM_MIN_ELEVATION = 1000f;
+    /** More consecutive layout passes that change something than this means a fight. */
+    private static final int MAX_CHANGING_PASSES = 20;
 
     private final TabWidget navigation;
     private final GlassBackdropLayout content;
     private final View divider;
     private final float density;
+    private final int sideMargin;
+    private final int bottomGap;
     private final int[] location = new int[2];
     private final int[] rootLocation = new int[2];
     /** Original bottom padding and clipToPadding of each padded view. */
     private final Map<View, Original> padded = new WeakHashMap<>();
     private ViewTreeObserver observer;
     private boolean applied;
+    private int changingPasses;
+    /** What the last layout pass changed, reported if the layout never settles. */
+    private String lastChange;
+    /** Set when the app keeps undoing our changes: stop adjusting instead of spinning. */
+    private boolean frozen;
 
     GlassLayout(TabWidget navigation, GlassBackdropLayout content, View divider) {
         this.navigation = navigation;
         this.content = content;
         this.divider = divider;
         density = navigation.getResources().getDisplayMetrics().density;
+        sideMargin = dp(LiquidGlass.sideMarginDp());
+        bottomGap = dp(LiquidGlass.bottomMarginDp());
     }
 
     private int dp(float value) {
@@ -61,14 +77,15 @@ final class GlassLayout implements ViewTreeObserver.OnGlobalLayoutListener {
             }
         }
         navigation.setStripEnabled(false);
-        int padding = dp(PADDING_DP);
-        navigation.setPadding(padding, padding, padding, padding);
+        // The tab views may be taller than the padded area; let them draw into the padding
+        // instead of cutting off their labels.
+        navigation.setClipToPadding(false);
         ViewGroup.LayoutParams params = navigation.getLayoutParams();
         if (params instanceof FrameLayout.LayoutParams) {
             FrameLayout.LayoutParams frame = (FrameLayout.LayoutParams) params;
             frame.gravity = Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL;
-            if (frame.height > 0) frame.height += dp(EXTRA_HEIGHT_DP);
-            frame.bottomMargin = dp(BOTTOM_GAP_DP);
+            frame.height = dp(MIN_HEIGHT_DP);
+            frame.bottomMargin = bottomGap;
             navigation.setLayoutParams(frame);
         }
         hideDivider();
@@ -91,35 +108,165 @@ final class GlassLayout implements ViewTreeObserver.OnGlobalLayoutListener {
     }
 
     @Override public void onGlobalLayout() {
+        try {
+            if (frozen) {
+                hideDivider();
+                return;
+            }
+            lastChange = null;
+            boolean changed = freeSystemBarArea();
+            changed |= layoutCapsule();
+            if (!changed && navigation.getHeight() > 0) {
+                changed = updatePadding(Math.max(0, content.getBottom() - navigation.getTop()));
+            }
+            guardAgainstLoops(changed);
+        } catch (Throwable t) {
+            Log.e(LiquidGlass.TAG, "Liquid glass layout failed", t);
+        }
+    }
+
+    private void changed(String what) {
+        if (lastChange == null) lastChange = what;
+    }
+
+    /**
+     * Every change here requests another layout pass. If something in the app keeps undoing
+     * the bar or page layout, that would never end; leave things as they are instead, and say
+     * what kept changing so it can be reported.
+     */
+    private void guardAgainstLoops(boolean changed) {
+        changingPasses = changed ? changingPasses + 1 : 0;
+        if (changingPasses > MAX_CHANGING_PASSES) {
+            frozen = true;
+            Log.w(LiquidGlass.TAG, "Layout keeps changing (" + lastChange
+                    + "); stopped adjusting the bar and tab pages");
+            LiquidGlass.reportLayoutStopped(navigation.getContext(), lastChange);
+        }
+    }
+
+    /**
+     * Lets the tab content reach the bottom of the screen, under the system navigation bar, so
+     * the capsule really floats. On edge-to-edge devices the home screen pads its root by the
+     * navigation bar height (InterceptFitSystemFrameLayout) and the activity covers that strip
+     * with an opaque view of a very high elevation; both are undone here. The app sets them
+     * again when insets change, which this simply undoes again.
+     */
+    private boolean freeSystemBarArea() {
+        int inset = navigationBarInset(navigation);
+        boolean changed = false;
+        View contentRoot = navigation.getRootView().findViewById(android.R.id.content);
+        for (ViewParent parent = content.getParent(); parent instanceof View && parent != contentRoot;
+                parent = parent.getParent()) {
+            View view = (View) parent;
+            if (inset > 0 && view.getPaddingBottom() == inset) {
+                view.setPadding(view.getPaddingLeft(), view.getPaddingTop(), view.getPaddingRight(), 0);
+                changed("root padding of " + name(view));
+                changed = true;
+            }
+        }
+        if (contentRoot instanceof ViewGroup) {
+            ViewGroup group = (ViewGroup) contentRoot;
+            for (int i = 0; i < group.getChildCount(); i++) {
+                View child = group.getChildAt(i);
+                if (child.getClass() == View.class && child.getElevation() >= SCRIM_MIN_ELEVATION
+                        && child.getLayoutParams() instanceof FrameLayout.LayoutParams
+                        && (((FrameLayout.LayoutParams) child.getLayoutParams()).gravity
+                        & Gravity.VERTICAL_GRAVITY_MASK) == Gravity.BOTTOM
+                        && child.getVisibility() != View.INVISIBLE) {
+                    // INVISIBLE keeps its layout, which the app keeps resizing to the inset.
+                    child.setVisibility(View.INVISIBLE);
+                }
+            }
+        }
+        return changed;
+    }
+
+    /** Positions and sizes the capsule; returns true if anything changed. */
+    private boolean layoutCapsule() {
         hideDivider();
         if (!(navigation.getLayoutParams() instanceof FrameLayout.LayoutParams)
-                || !(navigation.getParent() instanceof View)) return;
+                || !(navigation.getParent() instanceof View)) return false;
         View host = (View) navigation.getParent();
         FrameLayout.LayoutParams params = (FrameLayout.LayoutParams) navigation.getLayoutParams();
+        boolean changed = false;
+        if (content.getLayoutParams() instanceof ViewGroup.MarginLayoutParams) {
+            // Theme code that bypasses the skipped registration may set it to the bar height again.
+            ViewGroup.MarginLayoutParams contentParams = (ViewGroup.MarginLayoutParams) content.getLayoutParams();
+            if (contentParams.bottomMargin != 0) {
+                contentParams.bottomMargin = 0;
+                content.setLayoutParams(contentParams);
+                changed("tab content bottom margin");
+                changed = true;
+            }
+        }
 
         int tabs = 0;
         for (int i = 0; i < navigation.getChildCount(); i++) {
             if (navigation.getChildAt(i).getVisibility() != View.GONE) tabs++;
         }
-        int width = Math.min(host.getWidth() - 2 * dp(SIDE_MARGIN_DP),
+        int width = Math.min(host.getWidth() - 2 * sideMargin,
                 Math.max(1, tabs) * dp(MAX_ITEM_WIDTH_DP) + 2 * dp(PADDING_DP));
-        int bottom = dp(BOTTOM_GAP_DP) + navigationBarOverlap(host);
-        boolean changed = false;
+        int bottom = bottomGap + navigationBarOverlap(host);
+        int natural = naturalItemHeight();
+        int height = Math.min(dp(MAX_HEIGHT_DP), Math.max(dp(MIN_HEIGHT_DP), natural + 2 * dp(PADDING_DP)));
+        // Center the tab views vertically in the capsule.
+        int vertical = natural > 0 ? Math.max(dp(PADDING_DP), (height - natural) / 2) : dp(PADDING_DP);
+        changed |= applyPadding(dp(PADDING_DP), vertical);
         if (width > 0 && params.width != width) {
             params.width = width;
+            changed("bar width");
+            changed = true;
+        }
+        if (params.height != height) {
+            params.height = height;
+            changed("bar height");
             changed = true;
         }
         if (params.bottomMargin != bottom) {
             params.bottomMargin = bottom;
+            changed("bar bottom margin");
             changed = true;
         }
-        if (changed) {
-            navigation.setLayoutParams(params);
-            return; // The next layout pass updates the content padding.
+        if (changed) navigation.setLayoutParams(params);
+        return changed;
+    }
+
+    /** Sets the capsule padding; returns true if it had changed (the app may reset it). */
+    private boolean applyPadding(int horizontal, int vertical) {
+        if (navigation.getPaddingLeft() == horizontal && navigation.getPaddingTop() == vertical
+                && navigation.getPaddingRight() == horizontal && navigation.getPaddingBottom() == vertical) {
+            return false;
         }
-        if (navigation.getHeight() > 0) {
-            updatePadding(Math.max(0, content.getBottom() - navigation.getTop()));
+        navigation.setPadding(horizontal, vertical, horizontal, vertical);
+        changed("bar padding");
+        return true;
+    }
+
+    /**
+     * The tallest tab view's natural height: each is measured at its own width with no height
+     * limit. 0 before the tabs are laid out.
+     */
+    private int naturalItemHeight() {
+        int natural = 0;
+        for (int i = 0; i < navigation.getChildCount(); i++) {
+            View item = navigation.getChildAt(i);
+            if (item.getVisibility() == View.GONE || item.getWidth() <= 0) continue;
+            item.measure(View.MeasureSpec.makeMeasureSpec(item.getWidth(), View.MeasureSpec.EXACTLY),
+                    View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED));
+            natural = Math.max(natural, item.getMeasuredHeight());
         }
+        return natural;
+    }
+
+    private static String name(View view) {
+        String type = view.getClass().getSimpleName();
+        try {
+            if (view.getId() != View.NO_ID) {
+                return type + " " + view.getResources().getResourceEntryName(view.getId());
+            }
+        } catch (Throwable ignored) {
+        }
+        return type;
     }
 
     /**
@@ -127,13 +274,8 @@ final class GlassLayout implements ViewTreeObserver.OnGlobalLayoutListener {
      * Only the navigation bar is counted: the system window inset also holds the keyboard,
      * which would lift the capsule above an open keyboard.
      */
-    @SuppressWarnings("deprecation")
     private int navigationBarOverlap(View host) {
-        WindowInsets insets = host.getRootWindowInsets();
-        if (insets == null) return 0;
-        int inset = Build.VERSION.SDK_INT >= 30
-                ? insets.getInsets(WindowInsets.Type.navigationBars()).bottom
-                : insets.getStableInsetBottom();
+        int inset = navigationBarInset(host);
         if (inset <= 0) return 0;
         View root = host.getRootView();
         host.getLocationInWindow(location);
@@ -142,31 +284,45 @@ final class GlassLayout implements ViewTreeObserver.OnGlobalLayoutListener {
         return Math.max(0, inset - below);
     }
 
-    private void updatePadding(int overlap) {
+    /** The bottom navigation bar inset, without the keyboard. */
+    @SuppressWarnings("deprecation")
+    private static int navigationBarInset(View view) {
+        WindowInsets insets = view.getRootWindowInsets();
+        if (insets == null) return 0;
+        return Build.VERSION.SDK_INT >= 30
+                ? insets.getInsets(WindowInsets.Type.navigationBars()).bottom
+                : insets.getStableInsetBottom();
+    }
+
+    private boolean updatePadding(int overlap) {
+        boolean changed = false;
         for (int i = 0; i < content.getChildCount(); i++) {
             View page = content.getChildAt(i);
             if (page.getVisibility() != View.VISIBLE || page.getHeight() == 0) continue;
             if (isVerticalScroller(page)) {
                 // The page root is the scroller itself: it takes the padding directly, and the
                 // root fallback below must not reset it on the same view.
-                if (reachesBar(page, 0)) setPadding(page, overlap, true);
+                if (reachesBar(page, 0)) changed |= setPadding(page, overlap, true);
                 continue;
             }
             // The page may already carry the fallback padding, which lifts its scrollers off
             // the bottom; still count them as reaching the bar so the padding moves to them.
             Original pageOriginal = padded.get(page);
             int lifted = pageOriginal == null ? 0 : pageOriginal.extra;
-            boolean found = padScrollers(page, overlap, lifted);
+            boolean[] scrollerChanged = {false};
+            boolean found = padScrollers(page, overlap, lifted, scrollerChanged);
             // Pad the page itself only while it has no scrolling view that takes the padding.
-            setPadding(page, found ? 0 : overlap, false);
+            changed |= setPadding(page, found ? 0 : overlap, false);
+            changed |= scrollerChanged[0];
         }
+        return changed;
     }
 
-    private boolean padScrollers(View view, int overlap, int lifted) {
+    private boolean padScrollers(View view, int overlap, int lifted, boolean[] changed) {
         if (view.getVisibility() != View.VISIBLE) return false;
         if (isVerticalScroller(view)) {
             if (reachesBar(view, lifted)) {
-                setPadding(view, overlap, true);
+                changed[0] |= setPadding(view, overlap, true);
                 return true;
             }
             return false;
@@ -175,7 +331,7 @@ final class GlassLayout implements ViewTreeObserver.OnGlobalLayoutListener {
         ViewGroup group = (ViewGroup) view;
         boolean found = false;
         for (int i = 0; i < group.getChildCount(); i++) {
-            found |= padScrollers(group.getChildAt(i), overlap, lifted);
+            found |= padScrollers(group.getChildAt(i), overlap, lifted, changed);
         }
         return found;
     }
@@ -190,10 +346,12 @@ final class GlassLayout implements ViewTreeObserver.OnGlobalLayoutListener {
         return bottom >= contentBottom - lifted - dp(2f);
     }
 
-    private void setPadding(View view, int extra, boolean clip) {
+    /** Returns true if the padding or clipping of the view changed. */
+    private boolean setPadding(View view, int extra, boolean clip) {
+        boolean changed = false;
         Original original = padded.get(view);
         if (original == null) {
-            if (extra == 0) return;
+            if (extra == 0) return false;
             original = new Original(view.getPaddingBottom(),
                     view instanceof ViewGroup && ((ViewGroup) view).getClipToPadding());
             padded.put(view, original);
@@ -203,18 +361,24 @@ final class GlassLayout implements ViewTreeObserver.OnGlobalLayoutListener {
         if (clip && view instanceof ViewGroup) {
             ViewGroup group = (ViewGroup) view;
             boolean clipToPadding = extra == 0 && original.clipToPadding;
-            if (group.getClipToPadding() != clipToPadding) group.setClipToPadding(clipToPadding);
+            if (group.getClipToPadding() != clipToPadding) {
+                group.setClipToPadding(clipToPadding);
+                changed("clipToPadding of " + name(view));
+                changed = true;
+            }
         }
         int expected = original.bottom + original.extra;
         if (view.getPaddingBottom() != expected) {
             // The app set its own bottom padding since; keep it as the base.
             original.bottom = view.getPaddingBottom();
         } else if (original.extra == extra) {
-            return;
+            return changed;
         }
         original.extra = extra;
         view.setPadding(view.getPaddingLeft(), view.getPaddingTop(), view.getPaddingRight(),
                 original.bottom + extra);
+        changed("page padding of " + name(view));
+        return true;
     }
 
     private static final String RECYCLER_VIEW = "androidx.recyclerview.widget.RecyclerView";

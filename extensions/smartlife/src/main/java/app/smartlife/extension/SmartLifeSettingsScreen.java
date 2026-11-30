@@ -2,11 +2,14 @@ package app.smartlife.extension;
 
 import android.app.AlertDialog;
 import android.content.Context;
+import android.content.res.ColorStateList;
+import android.util.TypedValue;
 import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
+import android.widget.SeekBar;
 import android.widget.Switch;
 import android.widget.TextView;
 import android.widget.Toast;
@@ -106,6 +109,26 @@ public final class SmartLifeSettingsScreen {
                                 "Show the bottom bar as a floating glass capsule that refracts the "
                                         + "screen behind it (refraction needs Android 13 or newer)."),
                         SmartLifeSettings.KEY_LIQUID_GLASS_NAV, true));
+                root.addView(toggleRow(context,
+                        text("屈折エフェクト", "Refraction"),
+                        text("背後の画面をガラス越しに屈折させます（Android 13 以降）。"
+                                        + "オフにすると半透明のガラスになり、動作が軽くなります。",
+                                "Refract the screen behind the glass (Android 13 or newer). Off "
+                                        + "uses a translucent glass, which is lighter."),
+                        SmartLifeSettings.KEY_LIQUID_GLASS_REFRACTION, true));
+                root.addView(toggleRow(context,
+                        text("タブのラベルを表示", "Show tab labels"),
+                        text("オフにするとアイコンだけになります。",
+                                "Turn off to show only the icons."),
+                        SmartLifeSettings.KEY_LIQUID_GLASS_LABELS, true));
+                root.addView(sliderRow(context,
+                        text("バーの下の余白", "Bar bottom gap"),
+                        SmartLifeSettings.KEY_LIQUID_GLASS_BOTTOM,
+                        SmartLifeSettings.LIQUID_GLASS_BOTTOM_RANGE, "dp"));
+                root.addView(sliderRow(context,
+                        text("バーの左右の余白", "Bar side gap"),
+                        SmartLifeSettings.KEY_LIQUID_GLASS_SIDE,
+                        SmartLifeSettings.LIQUID_GLASS_SIDE_RANGE, "dp"));
             }
 
             root.addView(toggleRow(context,
@@ -187,6 +210,116 @@ public final class SmartLifeSettingsScreen {
         row.addView(texts);
         row.addView(sw);
         return row;
+    }
+
+    /**
+     * A setting row that shows its current value and opens a slider dialog when tapped, in the
+     * style of Morphe's SeekBarPreference: the value above the slider, the range at its ends,
+     * and OK / Cancel / Reset buttons. {@code range} is {min, max, step, default}.
+     */
+    private static View sliderRow(final Context context, final String title, final String key,
+                                  final int[] range, final String unit) {
+        LinearLayout row = new LinearLayout(context);
+        row.setOrientation(LinearLayout.VERTICAL);
+        row.setPadding(0, dp(context, 10), 0, dp(context, 10));
+
+        TextView t = new TextView(context);
+        t.setText(title);
+        t.setTextSize(16);
+        row.addView(t);
+
+        final TextView value = new TextView(context);
+        value.setTextSize(12);
+        value.setAlpha(0.6f);
+        value.setText(SmartLifeSettings.rangedInt(key, range) + unit);
+        row.addView(value);
+
+        TypedValue ripple = new TypedValue();
+        if (context.getTheme().resolveAttribute(android.R.attr.selectableItemBackground, ripple, true)) {
+            row.setBackgroundResource(ripple.resourceId);
+        }
+        row.setOnClickListener(v -> showSliderDialog(context, title, key, range, unit, value));
+        return row;
+    }
+
+    private static void showSliderDialog(final Context context, String title, final String key,
+                                         final int[] range, final String unit, final TextView summary) {
+        final int min = range[0];
+        final int step = range[2];
+        final int[] pending = {SmartLifeSettings.rangedInt(key, range)};
+
+        TypedValue accent = new TypedValue();
+        context.getTheme().resolveAttribute(android.R.attr.colorAccent, accent, true);
+
+        final TextView current = new TextView(context);
+        current.setGravity(Gravity.CENTER);
+        current.setTextSize(16);
+        current.setTextColor(accent.data);
+        current.setText(pending[0] + unit);
+
+        final SeekBar seekBar = new SeekBar(context);
+        seekBar.setMax((range[1] - min) / step);
+        seekBar.setProgress((pending[0] - min) / step);
+        seekBar.setProgressTintList(ColorStateList.valueOf(accent.data));
+        seekBar.setThumbTintList(ColorStateList.valueOf(accent.data));
+        seekBar.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
+            @Override
+            public void onProgressChanged(SeekBar bar, int progress, boolean fromUser) {
+                pending[0] = min + progress * step;
+                current.setText(pending[0] + unit);
+            }
+
+            @Override public void onStartTrackingTouch(SeekBar bar) {}
+            @Override public void onStopTrackingTouch(SeekBar bar) {}
+        });
+
+        LinearLayout center = new LinearLayout(context);
+        center.setOrientation(LinearLayout.VERTICAL);
+        LinearLayout.LayoutParams labelParams = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        labelParams.topMargin = dp(context, 8);
+        labelParams.bottomMargin = dp(context, 8);
+        center.addView(current, labelParams);
+        center.addView(seekBar, ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+
+        LinearLayout seekRow = new LinearLayout(context);
+        seekRow.setOrientation(LinearLayout.HORIZONTAL);
+        seekRow.setGravity(Gravity.BOTTOM);
+        seekRow.setPadding(dp(context, 20), dp(context, 8), dp(context, 20), dp(context, 8));
+        TextView minLabel = new TextView(context);
+        minLabel.setText(range[0] + unit);
+        seekRow.addView(minLabel);
+        LinearLayout.LayoutParams centerParams = new LinearLayout.LayoutParams(
+                0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
+        centerParams.leftMargin = dp(context, 8);
+        centerParams.rightMargin = dp(context, 8);
+        seekRow.addView(center, centerParams);
+        TextView maxLabel = new TextView(context);
+        maxLabel.setText(range[1] + unit);
+        seekRow.addView(maxLabel);
+
+        final AlertDialog dialog = new AlertDialog.Builder(context)
+                .setTitle(title)
+                .setView(seekRow)
+                .setPositiveButton(android.R.string.ok, (d, which) -> {
+                    if (pending[0] == SmartLifeSettings.rangedInt(key, range)) return;
+                    if (SmartLifeSettings.setInt(key, pending[0])) {
+                        summary.setText(pending[0] + unit);
+                    } else {
+                        Toast.makeText(context, text("設定を保存できませんでした",
+                                "Could not save the setting"), Toast.LENGTH_SHORT).show();
+                    }
+                })
+                .setNegativeButton(android.R.string.cancel, null)
+                .setNeutralButton(text("リセット", "Reset"), null)
+                .create();
+        dialog.show();
+        // Reset only moves the slider back to the default; OK still saves it, as in Morphe.
+        dialog.getButton(AlertDialog.BUTTON_NEUTRAL).setOnClickListener(v -> {
+            pending[0] = range[3];
+            seekBar.setProgress((range[3] - min) / step);
+            current.setText(range[3] + unit);
+        });
     }
 
     private static int dp(Context context, int value) {

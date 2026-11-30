@@ -18,3 +18,23 @@ internal object TabListBuilderFingerprint : Fingerprint(
     strings = listOf("invalid tab config", "no tab for single config"),
     custom = { method, _ -> method.parameterTypes.size == 1 },
 )
+
+/**
+ * HomeThemeService.applyTheme(View, String, PropertyHolder, PropertyTransformer): the home theme
+ * engine registers a named view here, and its DrawObserver then re-applies the property on
+ * every pre-draw. "home_tab_bar" sets the TabWidget height (TabHeightTransformer) and background
+ * (SkinTabTransformer), "home_tab_divider" the divider, and "home_tab_content" the tab content's
+ * bottom margin (TabContentTransformer). Every theme registration goes through this method
+ * (attachToTheme and the two-argument applyTheme both call it).
+ */
+internal object HomeThemeApplyFingerprint : Fingerprint(
+    definingClass = "Lcom/thingclips/smart/home/theme/HomeThemeService;",
+    name = "applyTheme",
+    returnType = "V",
+    parameters = listOf(
+        "Landroid/view/View;",
+        "Ljava/lang/String;",
+        "Lcom/thingclips/smart/home/theme/api/PropertyHolder;",
+        "Lcom/thingclips/smart/home/theme/api/PropertyTransformer;",
+    ),
+)

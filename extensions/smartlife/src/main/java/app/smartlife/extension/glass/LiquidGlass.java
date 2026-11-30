@@ -46,6 +46,38 @@ public final class LiquidGlass {
         }
     }
 
+    static int bottomMarginDp() {
+        try {
+            return SmartLifeSettings.liquidGlassBottomMarginDp();
+        } catch (Throwable t) {
+            return 8;
+        }
+    }
+
+    static int sideMarginDp() {
+        try {
+            return SmartLifeSettings.liquidGlassSideMarginDp();
+        } catch (Throwable t) {
+            return 16;
+        }
+    }
+
+    static boolean refraction() {
+        try {
+            return SmartLifeSettings.liquidGlassRefraction();
+        } catch (Throwable t) {
+            return false;
+        }
+    }
+
+    static boolean labels() {
+        try {
+            return SmartLifeSettings.liquidGlassLabels();
+        } catch (Throwable t) {
+            return true;
+        }
+    }
+
     static boolean enabled() {
         try {
             return SmartLifeSettings.liquidGlassNavigation();
@@ -103,13 +135,66 @@ public final class LiquidGlass {
         if (Build.VERSION.SDK_INT >= 33) {
             try {
                 RenderNode source = target.backdropNode();
-                if (source == null) throw new IllegalStateException("Backdrop is not recorded");
-                return new GlassBackdrop(source, target, surface);
+                // Null when the refraction switch is off.
+                return source == null ? null : new GlassBackdrop(source, target, surface);
             } catch (RuntimeException exception) {
                 Log.w(TAG, "Refractive backdrop unavailable", exception);
             }
         }
         return null;
+    }
+
+    /**
+     * Called by the patch at the start of HomeThemeService.applyTheme: true to keep the home
+     * theme engine off a view the glass bar manages. The engine re-applies its properties on
+     * every pre-draw, so the bar height, background and the tab content's bottom margin would
+     * be put back each frame. Only views of the patched tab layout are skipped, and only while
+     * liquid glass is on.
+     */
+    @SuppressWarnings("unused")
+    public static boolean skipTheme(View view, String name) {
+        try {
+            if (view == null || name == null || !enabled()) return false;
+            switch (name) {
+                case "home_tab_content":
+                    return view instanceof GlassBackdropLayout;
+                case "home_tab_bar":
+                case "home_tab_divider":
+                    return nextToBackdrop(view);
+                default:
+                    return false;
+            }
+        } catch (Throwable t) {
+            return false;
+        }
+    }
+
+    private static boolean nextToBackdrop(View view) {
+        if (!(view.getParent() instanceof ViewGroup)) return false;
+        ViewGroup parent = (ViewGroup) view.getParent();
+        for (int i = 0; i < parent.getChildCount(); i++) {
+            if (parent.getChildAt(i) instanceof GlassBackdropLayout) return true;
+        }
+        return false;
+    }
+
+    private static boolean layoutStopReported;
+
+    /**
+     * Tells the user once per process that the bar stopped adapting its layout, with what kept
+     * changing, so a fight with the app's own layout can be reported instead of freezing.
+     */
+    static void reportLayoutStopped(Context context, String what) {
+        if (layoutStopReported) return;
+        layoutStopReported = true;
+        try {
+            boolean japanese = "ja".equals(java.util.Locale.getDefault().getLanguage());
+            String message = (japanese
+                    ? "Liquid Glass: レイアウトの調整を止めました（"
+                    : "Liquid glass: stopped adjusting the layout (") + what + (japanese ? "）" : ")");
+            android.widget.Toast.makeText(context, message, android.widget.Toast.LENGTH_LONG).show();
+        } catch (Throwable ignored) {
+        }
     }
 
     static View find(View root, String name) {

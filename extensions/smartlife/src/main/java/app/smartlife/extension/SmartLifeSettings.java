@@ -33,6 +33,14 @@ public final class SmartLifeSettings {
     static final String KEY_HIDE_NAV_SMART = "hide_nav_smart";
     static final String KEY_HIDE_NAV_MALL = "hide_nav_mall";
     static final String KEY_LIQUID_GLASS_NAV = "liquid_glass_navigation";
+    static final String KEY_LIQUID_GLASS_REFRACTION = "liquid_glass_refraction";
+    static final String KEY_LIQUID_GLASS_LABELS = "liquid_glass_labels";
+    static final String KEY_LIQUID_GLASS_BOTTOM = "liquid_glass_bottom_margin";
+    static final String KEY_LIQUID_GLASS_SIDE = "liquid_glass_side_margin";
+
+    /** Floating bar position, in dp: {min, max, step, default}. The only place the range is set. */
+    static final int[] LIQUID_GLASS_BOTTOM_RANGE = {0, 48, 1, 8};
+    static final int[] LIQUID_GLASS_SIDE_RANGE = {0, 64, 1, 16};
 
     /** TabConfig.name of the navigation-bar tabs, as in assets/tab_config.json. */
     private static final String TAB_HOME = "thing_device";
@@ -99,6 +107,30 @@ public final class SmartLifeSettings {
         return value;
     }
 
+    static int getInt(String key, int defaultValue) {
+        try {
+            SharedPreferences p = prefs();
+            return p == null ? defaultValue : p.getInt(key, defaultValue);
+        } catch (Throwable t) {
+            return defaultValue;
+        }
+    }
+
+    static boolean setInt(String key, int value) {
+        try {
+            SharedPreferences p = prefs();
+            return p != null && p.edit().putInt(key, value).commit();
+        } catch (Throwable t) {
+            return false;
+        }
+    }
+
+    /** The saved value clamped to its range, so a hand-edited value cannot break the layout. */
+    static int rangedInt(String key, int[] range) {
+        int value = getInt(key, range[3]);
+        return Math.max(range[0], Math.min(range[1], value));
+    }
+
     static boolean setBoolean(String key, boolean value) {
         try {
             SharedPreferences p = prefs();
@@ -160,6 +192,30 @@ public final class SmartLifeSettings {
      */
     public static boolean liquidGlassNavigation() {
         return cachedToggle(KEY_LIQUID_GLASS_NAV, true);
+    }
+
+    /**
+     * Floating glass bar: refract the screen behind it (Android 13+). When off, the bar keeps
+     * its floating capsule, lens and gestures with a translucent material, and the screen is
+     * not recorded for the glass. Default: on.
+     */
+    public static boolean liquidGlassRefraction() {
+        return cachedToggle(KEY_LIQUID_GLASS_REFRACTION, true);
+    }
+
+    /** Floating glass bar: show the tab labels under the icons. Default: shown. */
+    public static boolean liquidGlassLabels() {
+        return cachedToggle(KEY_LIQUID_GLASS_LABELS, true);
+    }
+
+    /** Floating glass bar: gap between the bar and the bottom of the screen, in dp. */
+    public static int liquidGlassBottomMarginDp() {
+        return rangedInt(KEY_LIQUID_GLASS_BOTTOM, LIQUID_GLASS_BOTTOM_RANGE);
+    }
+
+    /** Floating glass bar: minimum gap between the bar and each side of the screen, in dp. */
+    public static int liquidGlassSideMarginDp() {
+        return rangedInt(KEY_LIQUID_GLASS_SIDE, LIQUID_GLASS_SIDE_RANGE);
     }
 
     /** Navigation bar: hide the Explore tab. Default: shown. */

@@ -1,11 +1,17 @@
 package app.smartlife.patches.smartlife.layout.navigation
 
+import app.morphe.patcher.extensions.InstructionExtensions.addInstructionsWithLabels
+import app.morphe.patcher.patch.PatchException
 import app.morphe.patcher.patch.ResourcePatchContext
+import app.morphe.patcher.patch.bytecodePatch
 import app.morphe.patcher.patch.resourcePatch
 import app.smartlife.patches.smartlife.misc.fix.signature.spoofSignaturePatch
 import app.smartlife.patches.smartlife.shared.Constants.COMPATIBILITY_SMARTLIFE
+import app.smartlife.patches.smartlife.shared.localRegisterCount
 import app.smartlife.patches.smartlife.shared.logInfo
 import app.smartlife.patches.smartlife.shared.logWarning
+import app.smartlife.patches.smartlife.shared.signature
+import app.smartlife.patches.smartlife.shared.uniqueMatch
 import org.w3c.dom.Element
 
 /** The home tab layout: ThingFragmentTabHost > FrameLayout > [tabcontent, divider, TabWidget]. */
@@ -21,6 +27,34 @@ private const val BOOLS = "res/values/bools.xml"
  */
 private const val PATCHED_MARKER = "smartlife_patches_liquid_glass"
 
+private const val LIQUID_GLASS = "Lapp/smartlife/extension/glass/LiquidGlass;"
+
+/**
+ * Keeps the home theme engine off the views the glass bar manages. Otherwise it puts the bar's
+ * height, background and the tab content's bottom margin back on every pre-draw, and the glass
+ * layout ends up fighting it (labels cut off, pages stopping above the bar).
+ */
+private val liquidGlassThemePatch = bytecodePatch {
+    execute {
+        val method = uniqueMatch(HomeThemeApplyFingerprint, "Home theme registration").method
+        if (localRegisterCount(method) < 1) {
+            throw PatchException("Liquid glass navigation bar: no free register in ${method.signature}")
+        }
+        method.addInstructionsWithLabels(
+            0,
+            """
+                invoke-static { p1, p2 }, $LIQUID_GLASS->skipTheme(Landroid/view/View;Ljava/lang/String;)Z
+                move-result v0
+                if-eqz v0, :apply_theme
+                return-void
+                :apply_theme
+                nop
+            """,
+        )
+        logInfo("Home theme registration hooked: ${method.signature}")
+    }
+}
+
 @Suppress("unused")
 val liquidGlassNavigationBarPatch = resourcePatch(
     name = "Liquid glass navigation bar",
@@ -33,7 +67,7 @@ val liquidGlassNavigationBarPatch = resourcePatch(
     compatibleWith(COMPATIBILITY_SMARTLIFE)
 
     // Provides the extension (GlassBackdropLayout and the settings) and the app context.
-    dependsOn(spoofSignaturePatch)
+    dependsOn(spoofSignaturePatch, liquidGlassThemePatch)
 
     execute {
         if (!get(TAB_LAYOUT).exists()) {

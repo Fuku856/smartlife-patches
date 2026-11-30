@@ -109,6 +109,7 @@ final class GlassController implements View.OnAttachStateChangeListener,
             hovering |= item.isHovered();
             if (boundItems.add(item)) {
                 item.setOnTouchListener(touch);
+                GlassTabItem.enlarge(item, material.density);
                 selectedCenter = Float.NaN;
             }
             if (!item.isSelected() && inactiveLabel == null) inactiveLabel = visibleLabel(item);
@@ -133,8 +134,11 @@ final class GlassController implements View.OnAttachStateChangeListener,
         return true;
     }
 
+    /**
+     * The tab's label, used for its colors. A hidden label still counts ("Show tab labels" off
+     * hides it), so the colors keep following the app's theme.
+     */
     static TextView visibleLabel(View view) {
-        if (view.getVisibility() != View.VISIBLE) return null;
         if (view instanceof TextView && ((TextView) view).length() > 0) return (TextView) view;
         if (view instanceof ViewGroup) {
             ViewGroup group = (ViewGroup) view;

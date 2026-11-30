@@ -178,18 +178,37 @@ environment does **not** have that scope, so the project cannot be built/verifie
   `ThingFragmentTabHost > FrameLayout > [@android:id/tabcontent (marginBottom = tab height),
   tab_divider, TabWidget @android:id/tabs]`. The content sat above the bar, so nothing was
   behind it to refract.
-- **Patch**: a resource patch only. It renames the `@android:id/tabcontent` FrameLayout to
-  `app.smartlife.extension.glass.GlassBackdropLayout` (a FrameLayout). No bytecode hook, so no
-  obfuscated names are involved. `TabHost.setup()` still finds it by id.
+- **Patch**: a resource patch that renames the `@android:id/tabcontent` FrameLayout to
+  `app.smartlife.extension.glass.GlassBackdropLayout` (a FrameLayout; `TabHost.setup()` still
+  finds it by id), plus one bytecode hook on the unobfuscated
+  `HomeThemeService.applyTheme(View, String, PropertyHolder, PropertyTransformer)`.
+- **Home theme engine**: `hwk.a(view, name)` -> `attachToTheme` -> `applyTheme` registers named
+  views with a `DrawObserver` that re-applies properties on every pre-draw: `home_tab_bar` gets
+  the TabWidget height (`TabHeightTransformer`, 50dp) and background (`SkinTabTransformer`),
+  `home_tab_divider` the divider, and `home_tab_content` a bottom margin equal to the bar height
+  (`TabContentTransformer`). This fought the glass layout every frame (the first device builds
+  froze, then the loop guard stopped with the bar at ~45dp, labels cut off and pages stopping
+  above the bar). `LiquidGlass.skipTheme` makes `applyTheme` return early for those three names
+  when liquid glass is on and the view belongs to the patched layout; other themed views (lists,
+  icons, backgrounds) are unchanged. The content's bottom margin is also kept at 0 on every
+  layout pass.
 - **Backdrop**: with the toggle on and API 33+, `GlassBackdropLayout.dispatchDraw` records its
   children into its own `RenderNode` and draws that node (the BlurView v3 `BlurTarget` technique,
   which is what nich87 read from Apple Music by reflection). With the toggle off it is a plain
   FrameLayout. On attach it finds the sibling TabWidget and installs the controller.
 - **Floating capsule** (`GlassLayout`): the content's bottom margin is set to 0; the TabWidget
-  gets gravity bottom|center, 4dp padding, +6dp height, a bottom margin of 8dp plus any part of
+  gets gravity bottom|center with `clipToPadding=false`, a height of 64dp (about the Apple
+  Music glass bar) or the tab views' natural height (each measured at its width with an
+  unspecified height) + 8dp, whichever is larger, with the tab views centered vertically (the
+  padding is enforced again if the app resets it), a bottom margin of the "bar bottom gap"
+  setting (default 8dp) plus any part of
   the system navigation bar that overlaps the host (navigation-bar insets only; the system
   window inset also holds the keyboard, which would lift the capsule above it), and a width of
-  `min(host - 32dp, tabs x 96dp + 8dp)`. The divider is hidden. On every global layout the
+  `min(host - 2 x side gap, tabs x 96dp + 8dp)` (the "bar side gap" setting, default 16dp).
+  The divider is hidden. Both gaps are sliders in the settings screen in the style of Morphe's
+  `SeekBarPreference` (value above the slider, range at its ends, OK / Cancel / Reset). Every
+  layout change requests another pass, so if more than 20 passes in a row change something
+  (the app undoing our layout), adjusting stops and a warning is logged instead of spinning. On every global layout the
   visible tab pages get extra bottom padding equal to the overlap: vertical scrollers
   (`ScrollView`, `AbsListView`, `NestedScrollView`, vertical `RecyclerView`, whose names R8 keeps)
   that reach the bottom get the padding with `clipToPadding=false`, so they scroll under the
@@ -197,6 +216,26 @@ environment does **not** have that scope, so the project cannot be built/verifie
   such scroller (web tabs) gets it on its root instead. `canScrollVertically` is looked up on
   the public `RecyclerView$LayoutManager`, because R8 leaves package-private manager subclasses
   whose own methods cannot be invoked by reflection.
+- **Really floating**: on edge-to-edge devices the home root (`InterceptFitSystemFrameLayout`,
+  `fl_main`) pads its bottom by the system-bar inset, and `FamilyHomeActivity` adds a plain
+  `View` with elevation 10000 at the bottom of `android.R.id.content`, sized to the inset, to
+  cover that strip. An ancestor whose bottom padding equals the navigation-bar inset gets it
+  set to 0, and that cover view is made INVISIBLE (its layout is kept, since the app keeps
+  resizing it), so the pages run under the navigation bar and the capsule floats above it.
+  Both are undone again when the app reapplies them on an insets change.
+- **Tab views** (`GlassTabItem`): `TabItemView` (layout `thing_tab_item_mixed`) is a 32dp icon
+  with the 10dp label placed 32dp below the icon's top, about 45dp in all, which did not fit
+  the bar. The icon is enlarged to 42dp, the label moved to 38dp, and the red dot's margins
+  scaled with the icon. With "Show tab labels" (`liquid_glass_labels`, default on) off, the
+  label is hidden and the icon centered; the hidden label still provides the tab colors.
+- "Refraction" (`liquid_glass_refraction`, default on) off skips recording the backdrop and
+  the AGSL passes, leaving the translucent capsule with the same layout and gestures.
+- **Backdrop backgrounds**: the glass samples a second node that draws the backgrounds of
+  `GlassBackdropLayout` and every ancestor (outermost first, in place) and then the recorded
+  children, because the page gradient and window background are drawn outside the tab content;
+  without them the glass refracted black.
+- If the layout never settles (more than 20 changing passes in a row), a toast says what kept
+  changing (for example "page padding of RecyclerView ...") so it can be reported.
 - **Differences from nich87**: the tab views are the TabWidget's direct children, so the
   TabWidget is both the surface and the item container, and the lens draws only the children
   (drawing the TabWidget would draw the glass again). There is no `setItemIconTintList`; the
