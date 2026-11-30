@@ -1,12 +1,14 @@
 ## [1.3.0-dev.1](https://github.com/Fuku856/smartlife-patches/compare/v1.2.1...v1.3.0-dev.1) (2026-11-30)
 
-### 🐛 Bug Fixes
-
-* keep Home and Profile reachable when hiding navigation tabs ([24e7e9c](https://github.com/Fuku856/smartlife-patches/commit/24e7e9c749a03f35a93fa655cba8daf7f5b712d3))
-
 ### ✨ New Features
 
-* add Hide navigation tabs patch ([d6577d9](https://github.com/Fuku856/smartlife-patches/commit/d6577d951ec1ef85a0dbfea00906aebb7a0d2e95)), closes [#15](https://github.com/Fuku856/smartlife-patches/issues/15)
+* **Hide navigation tabs**: new patch that lets you remove the Explore, Smart and Mall tabs from the bottom navigation bar ([#15](https://github.com/Fuku856/smartlife-patches/issues/15)) ([d6577d9](https://github.com/Fuku856/smartlife-patches/commit/d6577d951ec1ef85a0dbfea00906aebb7a0d2e95), [24e7e9c](https://github.com/Fuku856/smartlife-patches/commit/24e7e9c749a03f35a93fa655cba8daf7f5b712d3))
+  * Each tab has its own switch in the in-app "SmartLife Patches" settings screen (long-press the settings button at the top of the profile tab). All tabs are shown by default. Fully close and reopen the app to apply a change.
+  * Home and Profile always stay, so the bottom bar and the way back to the settings screen are never removed.
+
+### 📝 Documentation
+
+* Rewrite the README in the standard Morphe patches layout ([#13](https://github.com/Fuku856/smartlife-patches/pull/13)) ([d4d098d](https://github.com/Fuku856/smartlife-patches/commit/d4d098d55135f3a38f7dd70ec8c04a8a5ef287ef))
 
 ## [1.2.1](https://github.com/Fuku856/smartlife-patches/compare/v1.2.0...v1.2.1) (2026-11-19)
 
