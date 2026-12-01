@@ -10,7 +10,7 @@ SmartLife 7.0 rebuilt the app around the "Hey Tuya" AI assistant. These patches 
 - 🚫 Remove in-app ads and promotional banners
 - 🔒 Disable analytics, log upload and attribution tracking
 - 🧹 Hide recommendations on the home screen and under your scenes
-- 🫧 Optional liquid glass navigation bar: a floating capsule that refracts the screen behind it
+- 🫧 Liquid glass navigation bar: a floating capsule that refracts the screen behind it
 
 ### How to use these patches
 

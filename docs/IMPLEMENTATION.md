@@ -277,6 +277,7 @@ environment does **not** have that scope, so the project cannot be built/verifie
   patch is applied: the patch adds the bool resource `smartlife_patches_liquid_glass` to
   `res/values/bools.xml`, and `LiquidGlass.isPatched(Context)` looks it up. (Process state such
   as "the layout was inflated" is not enough: a process restored straight into the Settings
-  screen has not built the home screen yet.) The patch itself is off by default (experimental).
+  screen has not built the home screen yet.) The patch is selected by default (it started off by
+  default as experimental; changed on 2026-12-01 so it does not have to be picked on every patch).
 - Not covered: the `AppShellActivity` variant (`appshell_activity_multi_page`, a
   NoScrollViewPager with `ll_narbar`), used by some app shells instead of `FamilyHomeActivity`.
