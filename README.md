@@ -39,7 +39,7 @@ Long-press the settings button at the top of the profile tab (or the toolbar of 
 - Hide the Explore, Smart and Mall tabs of the navigation bar (one switch each; all shown by default)
 - Liquid glass navigation bar, with its refraction, tab labels, and the bottom and side gaps of the floating bar (only shown when the "Liquid glass navigation bar" patch is applied; on by default)
 
-Fully close and reopen the app to apply a change. Ads and telemetry are removed while patching, so they have no in-app switch.
+Changes take effect after restarting the app; you are asked to restart when closing this screen. Ads and telemetry are removed while patching, so they have no in-app switch.
 
 ## 🩹 Patches list
 
