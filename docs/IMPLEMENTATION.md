@@ -191,7 +191,8 @@ environment does **not** have that scope, so the project cannot be built/verifie
   above the bar). `LiquidGlass.skipTheme` makes `applyTheme` return early for those three names
   when liquid glass is on and the view belongs to the patched layout; other themed views (lists,
   icons, backgrounds) are unchanged. The content's bottom margin is also kept at 0 on every
-  layout pass.
+  layout pass. The hook is optional: every match is hooked, and if an app version no longer
+  has the method it is skipped with a warning instead of failing the patch.
 - **Backdrop**: with the toggle on and API 33+, `GlassBackdropLayout.dispatchDraw` records its
   children into its own `RenderNode` and draws that node (the BlurView v3 `BlurTarget` technique,
   which is what nich87 read from Apple Music by reflection). With the toggle off it is a plain
@@ -206,10 +207,21 @@ environment does **not** have that scope, so the project cannot be built/verifie
   window inset also holds the keyboard, which would lift the capsule above it), and a width of
   `min(host - 2 x side gap, tabs x 96dp + 8dp)` (the "bar side gap" setting, default 16dp).
   The divider is hidden. Both gaps are sliders in the settings screen in the style of Morphe's
-  `SeekBarPreference` (value above the slider, range at its ends, OK / Cancel / Reset). Every
-  layout change requests another pass, so if more than 20 passes in a row change something
-  (the app undoing our layout), adjusting stops and a warning is logged instead of spinning. On every global layout the
-  visible tab pages get extra bottom padding equal to the overlap: vertical scrollers
+  `SeekBarPreference` (value above the slider, range at its ends, OK / Cancel / Reset). The
+  tab views' natural height is measured again only when they change (other views, widths, or
+  the sizes and visibility of their parts), and each tab is measured back to its laid-out size
+  afterwards.
+- **Loop guard**: every layout change requests another pass. A fight is told apart from
+  progress by the value: if more than 20 passes in a row have to set something back to the
+  value this class already set before (the app undid it), or more than 600 passes in a row
+  change anything (a safety net), adjusting pauses for 2 seconds, a warning is logged, and a
+  toast says once per process what kept changing (for example "page padding of RecyclerView
+  ..."). Adjusting then resumes, so a rotation or a newly opened tab is still handled. A value
+  that keeps moving, such as an animated entry height, does not count as a fight.
+- **Page padding**: the visible tab pages get extra bottom padding equal to the overlap. Their
+  view trees are walked at most every 500ms while the content size, the overlap and the pages
+  (identity, visibility, height) stay the same, since a global layout fires for every layout
+  in the window; a skipped walk runs once the interval has passed. Vertical scrollers
   (`ScrollView`, `AbsListView`, `NestedScrollView`, vertical `RecyclerView`, whose names R8 keeps)
   that reach the bottom get the padding with `clipToPadding=false`, so they scroll under the
   glass; a page whose root is itself such a scroller takes it directly, and a page with no
@@ -219,8 +231,9 @@ environment does **not** have that scope, so the project cannot be built/verifie
 - **Really floating**: on edge-to-edge devices the home root (`InterceptFitSystemFrameLayout`,
   `fl_main`) pads its bottom by the system-bar inset, and `FamilyHomeActivity` adds a plain
   `View` with elevation 10000 at the bottom of `android.R.id.content`, sized to the inset, to
-  cover that strip. An ancestor whose bottom padding equals the navigation-bar inset gets it
-  set to 0, and that cover view is made INVISIBLE (its layout is kept, since the app keeps
+  cover that strip. An `InterceptFitSystemFrameLayout` ancestor whose bottom padding equals the
+  navigation-bar inset gets it set to 0 (other ancestors are left alone, since their padding may
+  just happen to match), and that cover view is made INVISIBLE (its layout is kept, since the app keeps
   resizing it), so the pages run under the navigation bar and the capsule floats above it.
   Both are undone again when the app reapplies them on an insets change.
 - **Tab views** (`GlassTabItem`): `TabItemView` (layout `thing_tab_item_mixed`) is a 32dp icon
@@ -233,9 +246,11 @@ environment does **not** have that scope, so the project cannot be built/verifie
 - **Backdrop backgrounds**: the glass samples a second node that draws the backgrounds of
   `GlassBackdropLayout` and every ancestor (outermost first, in place) and then the recorded
   children, because the page gradient and window background are drawn outside the tab content;
-  without them the glass refracted black.
-- If the layout never settles (more than 20 changing passes in a row), a toast says what kept
-  changing (for example "page padding of RecyclerView ...") so it can be reported.
+  without them the glass refracted black. That node only refers to the children node, so it
+  is recorded again only when its size or the backgrounds change. The backgrounds are checked
+  on every pre-draw (which drawable, bounds, alpha, level, state, a plain color, and position),
+  so a theme switch or a background image that loads later shows up in the glass even when the
+  tab content is not redrawn.
 - **Differences from nich87**: the tab views are the TabWidget's direct children, so the
   TabWidget is both the surface and the item container, and the lens draws only the children
   (drawing the TabWidget would draw the glass again). There is no `setItemIconTintList`; the

@@ -181,8 +181,8 @@ public final class LiquidGlass {
     private static boolean layoutStopReported;
 
     /**
-     * Tells the user once per process that the bar stopped adapting its layout, with what kept
-     * changing, so a fight with the app's own layout can be reported instead of freezing.
+     * Tells the user once per process that the bar paused adapting its layout, with what kept
+     * changing, so a fight with the app's own layout can be reported.
      */
     static void reportLayoutStopped(Context context, String what) {
         if (layoutStopReported) return;
@@ -190,8 +190,9 @@ public final class LiquidGlass {
         try {
             boolean japanese = "ja".equals(java.util.Locale.getDefault().getLanguage());
             String message = (japanese
-                    ? "Liquid Glass: レイアウトの調整を止めました（"
-                    : "Liquid glass: stopped adjusting the layout (") + what + (japanese ? "）" : ")");
+                    ? "Liquid Glass: アプリと位置調整が競合したため一時停止しました（"
+                    : "Liquid glass: paused adjusting the layout after a conflict with the app (")
+                    + what + (japanese ? "）" : ")");
             android.widget.Toast.makeText(context, message, android.widget.Toast.LENGTH_LONG).show();
         } catch (Throwable ignored) {
         }
