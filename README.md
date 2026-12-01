@@ -44,9 +44,9 @@ Fully close and reopen the app to apply a change. Ads and telemetry are removed 
 ## 🩹 Patches list
 
 <!-- PATCHES_START EXPANDED -->
-> **[v1.3.0-dev.1](https://github.com/Fuku856/smartlife-patches/releases/tag/v1.3.0-dev.1)**&nbsp;&nbsp;•&nbsp;&nbsp;`dev`&nbsp;&nbsp;•&nbsp;&nbsp;9 patches total
+> **[v1.3.0-dev.2](https://github.com/Fuku856/smartlife-patches/releases/tag/v1.3.0-dev.2)**&nbsp;&nbsp;•&nbsp;&nbsp;`dev`&nbsp;&nbsp;•&nbsp;&nbsp;10 patches total
 <details open>
-<summary>📦 SmartLife&nbsp;&nbsp;•&nbsp;&nbsp;9 patches</summary>
+<summary>📦 SmartLife&nbsp;&nbsp;•&nbsp;&nbsp;10 patches</summary>
 <br>
 
 **🎯 Supported versions:**
@@ -63,6 +63,7 @@ Fully close and reopen the app to apply a change. Ads and telemetry are removed 
 | [Hide home recommendations](#hide-home-recommendations) | Hides the "おすすめ" (Recommended) cards on the home screen. This is a runtime toggle in the in-app "SmartLife Patches" settings screen. Hidden by default. |  |
 | [Hide navigation tabs](#hide-navigation-tabs) | Lets you remove the Explore, Smart and Mall tabs from the bottom navigation bar. Each tab is a runtime toggle in the in-app "SmartLife Patches" settings screen. Home and Profile always stay. All tabs are shown by default. |  |
 | [Hide scene recommendations](#hide-scene-recommendations) | Hides the recommended scenes ("お勧め") shown under the automation and tap-to-run lists of the smart tab. This is a runtime toggle in the in-app "SmartLife Patches" settings screen. Hidden by default. |  |
+| [Liquid glass navigation bar](#liquid-glass-navigation-bar) | Turns the bottom navigation bar into a floating glass capsule with an animated selection lens that you can drag between tabs. The screen behind it is refracted on Android 13 and newer; older versions get a translucent capsule. It can be switched off in the in-app "SmartLife Patches" settings screen. |  |
 | [SmartLife Patches settings](#smartlife-patches-settings) | Adds two ways to open the in-app "SmartLife Patches" settings screen: long-press the settings button at the top of the profile tab, or long-press the toolbar of the app's Settings screen. |  |
 | [Spoof signature](#spoof-signature) | Keeps the original APK signature visible to the app after re-signing, so the app's integrity self-check passes instead of showing "integrity check failed" and quitting, and so email/phone + password login keeps working. Enabled by default because the app does not start without it. |  |
 

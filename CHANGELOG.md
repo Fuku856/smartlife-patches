@@ -1,3 +1,16 @@
+## [1.3.0-dev.2](https://github.com/Fuku856/smartlife-patches/compare/v1.3.0-dev.1...v1.3.0-dev.2) (2026-12-01)
+
+### 🐛 Bug Fixes
+
+* harden the liquid glass layout and settings switch ([4705ed7](https://github.com/Fuku856/smartlife-patches/commit/4705ed71810e2dfdf29112e16945cb67af6eea5e))
+* keep the home theme from resetting the liquid glass bar ([36ae521](https://github.com/Fuku856/smartlife-patches/commit/36ae521fec3437721a2df3253a0135a481b2ed3b))
+* make the liquid glass layout pause instead of freezing, and cut its cost ([9a396b9](https://github.com/Fuku856/smartlife-patches/commit/9a396b98ead87d010dccf341ef724e5c92286e78))
+* stack the AI entry above the liquid glass bar ([4f22ca6](https://github.com/Fuku856/smartlife-patches/commit/4f22ca6245452e7b8f80ac13812c258f4e7363d3))
+
+### ✨ New Features
+
+* add Liquid glass navigation bar patch ([1e3101a](https://github.com/Fuku856/smartlife-patches/commit/1e3101a80f55a8edf9dd2ec999880b65d64bfc68)), closes [#16](https://github.com/Fuku856/smartlife-patches/issues/16)
+
 ## [1.3.0-dev.1](https://github.com/Fuku856/smartlife-patches/compare/v1.2.1...v1.3.0-dev.1) (2026-11-30)
 
 ### ✨ New Features
