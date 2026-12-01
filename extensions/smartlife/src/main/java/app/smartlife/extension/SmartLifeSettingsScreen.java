@@ -3,8 +3,10 @@ package app.smartlife.extension;
 import android.app.Activity;
 import android.app.AlertDialog;
 import android.content.Context;
+import android.content.ContextWrapper;
 import android.content.Intent;
 import android.content.res.ColorStateList;
+import android.util.Log;
 import android.util.TypedValue;
 import android.view.Gravity;
 import android.view.View;
@@ -367,10 +369,8 @@ public final class SmartLifeSettingsScreen {
     /** Every setting is read once per process, so a change needs an app restart to apply. */
     private static void showRestartDialog(final Context context) {
         try {
-            if (context instanceof Activity) {
-                Activity activity = (Activity) context;
-                if (activity.isFinishing() || activity.isDestroyed()) return;
-            }
+            Activity activity = findActivity(context);
+            if (activity != null && (activity.isFinishing() || activity.isDestroyed())) return;
             new AlertDialog.Builder(context)
                     .setTitle(text("再起動が必要です", "Restart required"))
                     .setMessage(text("変更を反映するにはアプリを再起動してください。",
@@ -380,6 +380,16 @@ public final class SmartLifeSettingsScreen {
                     .show();
         } catch (Throwable ignored) {
         }
+    }
+
+    private static Activity findActivity(Context context) {
+        while (context instanceof ContextWrapper) {
+            if (context instanceof Activity) return (Activity) context;
+            Context base = ((ContextWrapper) context).getBaseContext();
+            if (base == context) return null;
+            context = base;
+        }
+        return null;
     }
 
     /**
@@ -399,8 +409,12 @@ public final class SmartLifeSettingsScreen {
             context.startActivity(restart);
             System.exit(0);
         } catch (Throwable t) {
-            Toast.makeText(context, text("アプリを手動で再起動してください",
-                    "Please restart the app manually"), Toast.LENGTH_LONG).show();
+            Log.w(SmartLifeSettings.LOG_TAG, "Failed to restart app", t);
+            try {
+                Toast.makeText(context, text("アプリを手動で再起動してください",
+                        "Please restart the app manually"), Toast.LENGTH_LONG).show();
+            } catch (Throwable ignored) {
+            }
         }
     }
 

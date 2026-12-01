@@ -24,7 +24,7 @@ import java.util.concurrent.ConcurrentHashMap;
 @SuppressWarnings("unused")
 public final class SmartLifeSettings {
     private static final String PREFS = "smartlife_patches";
-    private static final String LOG_TAG = "SmartLifePatches";
+    static final String LOG_TAG = "SmartLifePatches";
     static final String KEY_HIDE_AI = "hide_ai_assistant";
     static final String KEY_HIDE_HOME_RECOMMENDATIONS = "hide_home_recommendations";
     static final String KEY_HIDE_SMART_APP_TAB = "hide_smart_app_tab";
