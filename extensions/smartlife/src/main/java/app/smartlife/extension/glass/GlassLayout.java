@@ -1,6 +1,7 @@
 package app.smartlife.extension.glass;
 
 import android.os.Build;
+import android.os.SystemClock;
 import android.util.Log;
 import android.view.Gravity;
 import android.view.View;
@@ -12,6 +13,7 @@ import android.widget.FrameLayout;
 import android.widget.TabWidget;
 
 import java.lang.reflect.Method;
+import java.util.HashMap;
 import java.util.Map;
 import java.util.WeakHashMap;
 
@@ -32,8 +34,22 @@ final class GlassLayout implements ViewTreeObserver.OnGlobalLayoutListener {
     private static final float MAX_ITEM_WIDTH_DP = 96f;
     /** Views the app adds over the system navigation bar have at least this elevation. */
     private static final float SCRIM_MIN_ELEVATION = 1000f;
-    /** More consecutive layout passes that change something than this means a fight. */
-    private static final int MAX_CHANGING_PASSES = 20;
+    /**
+     * More consecutive layout passes than this in which something had to be set back to the
+     * value this class already set before (the app undid it) means a fight with the app.
+     */
+    private static final int MAX_FIGHTING_PASSES = 20;
+    /**
+     * Safety net for changes that never settle without repeating a value. Far above any
+     * animation the app runs (the AI entry, the keyboard), which are a few dozen frames.
+     */
+    private static final int MAX_CHANGING_PASSES = 600;
+    /** How long to leave the layout alone after a fight before adjusting it again. */
+    private static final long PAUSE_MS = 2000;
+    /** The tab pages are scanned at most this often while nothing about them changes. */
+    private static final long SCAN_INTERVAL_MS = 500;
+    /** The class the home screen pads by the navigation bar height when drawn edge-to-edge. */
+    private static final String FIT_SYSTEM_LAYOUT = "InterceptFitSystemFrameLayout";
     /** Id of the FrameLayout the app puts the AI entry in (HeyEntryHostController). */
     private static final String AI_ENTRY_HOST = "hometab_hey_entry_host";
 
@@ -47,17 +63,42 @@ final class GlassLayout implements ViewTreeObserver.OnGlobalLayoutListener {
     private final int[] rootLocation = new int[2];
     /** Original bottom padding and clipToPadding of each padded view. */
     private final Map<View, Original> padded = new WeakHashMap<>();
-    /** Lists whose AI-entry padding listener was removed (see takeOverRetreatTarget). */
-    private final Map<View, Boolean> releasedRetreatTargets = new WeakHashMap<>();
+    /** The AI-entry padding listener removed from each list (see takeOverRetreatTarget). */
+    private final Map<View, View.OnLayoutChangeListener> releasedRetreatTargets = new WeakHashMap<>();
     /** Resource id of the AI entry host; 0 before it is looked up, NO_ID if missing. */
     private int aiEntryId;
     private ViewTreeObserver observer;
     private boolean applied;
     private int changingPasses;
+    private int fightingPasses;
+    /** The value last set for each thing this class sets, to tell a fight from progress. */
+    private final Map<String, Integer> written = new HashMap<>();
+    /** Whether this pass set something back to the value it was already set to before. */
+    private boolean undone;
     /** What the last layout pass changed, reported if the layout never settles. */
     private String lastChange;
-    /** Set when the app keeps undoing our changes: stop adjusting instead of spinning. */
-    private boolean frozen;
+    /** Set while the app keeps undoing our changes: pause adjusting instead of spinning. */
+    private boolean paused;
+    private final Runnable resume = () -> {
+        paused = false;
+        changingPasses = 0;
+        fightingPasses = 0;
+        written.clear();
+        onGlobalLayout();
+    };
+    /** Key of what the tab pages looked like at the last scan, and when that was. */
+    private int scanKey;
+    private long scannedAt;
+    private boolean scanScheduled;
+    private boolean forceScan;
+    private final Runnable deferredScan = () -> {
+        scanScheduled = false;
+        forceScan = true;
+        onGlobalLayout();
+    };
+    /** Key of the tab views the natural height was measured for, and that height. */
+    private int naturalKey;
+    private int naturalHeight;
 
     GlassLayout(TabWidget navigation, GlassBackdropLayout content, View divider) {
         this.navigation = navigation;
@@ -106,6 +147,10 @@ final class GlassLayout implements ViewTreeObserver.OnGlobalLayoutListener {
     void detach() {
         if (observer != null && observer.isAlive()) observer.removeOnGlobalLayoutListener(this);
         observer = null;
+        navigation.removeCallbacks(resume);
+        navigation.removeCallbacks(deferredScan);
+        scanScheduled = false;
+        paused = false;
     }
 
     private void hideDivider() {
@@ -115,16 +160,17 @@ final class GlassLayout implements ViewTreeObserver.OnGlobalLayoutListener {
 
     @Override public void onGlobalLayout() {
         try {
-            if (frozen) {
+            if (paused) {
                 hideDivider();
                 return;
             }
             lastChange = null;
+            undone = false;
             boolean changed = freeSystemBarArea();
             changed |= layoutCapsule();
             changed |= stackAiEntry();
             if (!changed && navigation.getHeight() > 0) {
-                changed = updatePadding(coveredHeight());
+                changed = scanPages(coveredHeight());
             }
             guardAgainstLoops(changed);
         } catch (Throwable t) {
@@ -132,8 +178,19 @@ final class GlassLayout implements ViewTreeObserver.OnGlobalLayoutListener {
         }
     }
 
-    private void changed(String what) {
+    /**
+     * Records that {@code what} was set to {@code value}. Setting the same value again means
+     * something undid it since, which is how a fight with the app shows up; a value that keeps
+     * moving (an animation) is progress, not a fight.
+     */
+    private void changed(String what, int value) {
         if (lastChange == null) lastChange = what;
+        Integer before = written.put(what, value);
+        if (before != null && before == value) undone = true;
+    }
+
+    private static String key(String what, View view) {
+        return what + " of " + name(view) + "@" + Integer.toHexString(System.identityHashCode(view));
     }
 
     /**
@@ -175,7 +232,7 @@ final class GlassLayout implements ViewTreeObserver.OnGlobalLayoutListener {
         if (params.bottomMargin == margin) return false;
         params.bottomMargin = margin;
         entry.setLayoutParams(params);
-        changed("AI entry position");
+        changed("AI entry position", margin);
         return true;
     }
 
@@ -200,29 +257,39 @@ final class GlassLayout implements ViewTreeObserver.OnGlobalLayoutListener {
      * back on every layout, which would fight the padding here. That listener is removed (the
      * tag stays, so the app does not add it again) and the list is padded from 0 instead: the
      * padding here already covers the entry. Returns true for such a list.
+     *
+     * The app's unregisterRetreatTarget clears the tag, and a later registerRetreatTarget
+     * (leaving the tab and coming back) adds a new listener and tag to the same list, so the
+     * listener removed is remembered per list and any other one found under the tag is removed.
      */
     private boolean takeOverRetreatTarget(View view) {
         if (aiEntryId == 0 || aiEntryId == View.NO_ID) return false;
-        Object listener = view.getTag(aiEntryId);
-        if (!(listener instanceof View.OnLayoutChangeListener)) return false;
-        if (releasedRetreatTargets.put(view, Boolean.TRUE) == null) {
-            view.removeOnLayoutChangeListener((View.OnLayoutChangeListener) listener);
+        Object tag = view.getTag(aiEntryId);
+        if (!(tag instanceof View.OnLayoutChangeListener)) return false;
+        View.OnLayoutChangeListener listener = (View.OnLayoutChangeListener) tag;
+        if (releasedRetreatTargets.get(view) != listener) {
+            view.removeOnLayoutChangeListener(listener);
+            releasedRetreatTargets.put(view, listener);
         }
         return true;
     }
 
     /**
      * Every change here requests another layout pass. If something in the app keeps undoing
-     * the bar or page layout, that would never end; leave things as they are instead, and say
-     * what kept changing so it can be reported.
+     * the bar or page layout, that would never end: pause for a moment instead, and say once
+     * what kept changing so it can be reported. Adjusting resumes after the pause, so a
+     * rotation or a newly opened tab is still handled afterwards.
      */
     private void guardAgainstLoops(boolean changed) {
         changingPasses = changed ? changingPasses + 1 : 0;
-        if (changingPasses > MAX_CHANGING_PASSES) {
-            frozen = true;
+        fightingPasses = changed && undone ? fightingPasses + 1 : 0;
+        if (fightingPasses > MAX_FIGHTING_PASSES || changingPasses > MAX_CHANGING_PASSES) {
+            paused = true;
             Log.w(LiquidGlass.TAG, "Layout keeps changing (" + lastChange
-                    + "); stopped adjusting the bar and tab pages");
+                    + "); paused adjusting the bar and tab pages");
             LiquidGlass.reportLayoutStopped(navigation.getContext(), lastChange);
+            navigation.removeCallbacks(resume);
+            navigation.postDelayed(resume, PAUSE_MS);
         }
     }
 
@@ -237,12 +304,15 @@ final class GlassLayout implements ViewTreeObserver.OnGlobalLayoutListener {
         int inset = navigationBarInset(navigation);
         boolean changed = false;
         View contentRoot = navigation.getRootView().findViewById(android.R.id.content);
+        if (contentRoot == null) return false;
         for (ViewParent parent = content.getParent(); parent instanceof View && parent != contentRoot;
                 parent = parent.getParent()) {
             View view = (View) parent;
-            if (inset > 0 && view.getPaddingBottom() == inset) {
+            // Only the home screen's own inset padding: other ancestors may have a bottom
+            // padding that just happens to equal the navigation bar height.
+            if (inset > 0 && view.getPaddingBottom() == inset && isFitSystemLayout(view)) {
                 view.setPadding(view.getPaddingLeft(), view.getPaddingTop(), view.getPaddingRight(), 0);
-                changed("root padding of " + name(view));
+                changed(key("root padding", view), 0);
                 changed = true;
             }
         }
@@ -263,6 +333,13 @@ final class GlassLayout implements ViewTreeObserver.OnGlobalLayoutListener {
         return changed;
     }
 
+    private static boolean isFitSystemLayout(View view) {
+        for (Class<?> type = view.getClass(); type != null && type != View.class; type = type.getSuperclass()) {
+            if (type.getSimpleName().equals(FIT_SYSTEM_LAYOUT)) return true;
+        }
+        return false;
+    }
+
     /** Positions and sizes the capsule; returns true if anything changed. */
     private boolean layoutCapsule() {
         hideDivider();
@@ -277,7 +354,7 @@ final class GlassLayout implements ViewTreeObserver.OnGlobalLayoutListener {
             if (contentParams.bottomMargin != 0) {
                 contentParams.bottomMargin = 0;
                 content.setLayoutParams(contentParams);
-                changed("tab content bottom margin");
+                changed("tab content bottom margin", 0);
                 changed = true;
             }
         }
@@ -296,17 +373,17 @@ final class GlassLayout implements ViewTreeObserver.OnGlobalLayoutListener {
         changed |= applyPadding(dp(PADDING_DP), vertical);
         if (width > 0 && params.width != width) {
             params.width = width;
-            changed("bar width");
+            changed("bar width", width);
             changed = true;
         }
         if (params.height != height) {
             params.height = height;
-            changed("bar height");
+            changed("bar height", height);
             changed = true;
         }
         if (params.bottomMargin != bottom) {
             params.bottomMargin = bottom;
-            changed("bar bottom margin");
+            changed("bar bottom margin", bottom);
             changed = true;
         }
         if (changed) navigation.setLayoutParams(params);
@@ -320,24 +397,53 @@ final class GlassLayout implements ViewTreeObserver.OnGlobalLayoutListener {
             return false;
         }
         navigation.setPadding(horizontal, vertical, horizontal, vertical);
-        changed("bar padding");
+        changed("bar padding", vertical * 31 + horizontal);
         return true;
     }
 
     /**
      * The tallest tab view's natural height: each is measured at its own width with no height
-     * limit. 0 before the tabs are laid out.
+     * limit. 0 before the tabs are laid out. Measured again only when the tab views change
+     * (other views, widths, or the sizes and visibility of their parts, such as the enlarged
+     * icon or a hidden label), and each tab is measured back to its laid-out size afterwards,
+     * so this does not leave it measured differently from how it is laid out.
      */
     private int naturalItemHeight() {
+        if (tabsKey() == naturalKey) return naturalHeight;
         int natural = 0;
         for (int i = 0; i < navigation.getChildCount(); i++) {
             View item = navigation.getChildAt(i);
             if (item.getVisibility() == View.GONE || item.getWidth() <= 0) continue;
-            item.measure(View.MeasureSpec.makeMeasureSpec(item.getWidth(), View.MeasureSpec.EXACTLY),
-                    View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED));
+            int width = View.MeasureSpec.makeMeasureSpec(item.getWidth(), View.MeasureSpec.EXACTLY);
+            item.measure(width, View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED));
             natural = Math.max(natural, item.getMeasuredHeight());
+            if (item.getHeight() > 0) {
+                item.measure(width, View.MeasureSpec.makeMeasureSpec(item.getHeight(), View.MeasureSpec.EXACTLY));
+            }
         }
+        // Keyed on the restored measurement, which is what the next pass compares with.
+        naturalKey = tabsKey();
+        naturalHeight = natural;
         return natural;
+    }
+
+    private int tabsKey() {
+        int key = 17;
+        for (int i = 0; i < navigation.getChildCount(); i++) {
+            View item = navigation.getChildAt(i);
+            if (item.getVisibility() == View.GONE || item.getWidth() <= 0) continue;
+            key = 31 * key + System.identityHashCode(item);
+            key = 31 * key + item.getWidth();
+            if (item instanceof ViewGroup) {
+                ViewGroup group = (ViewGroup) item;
+                for (int j = 0; j < group.getChildCount(); j++) {
+                    View part = group.getChildAt(j);
+                    key = 31 * key + part.getVisibility();
+                    key = 31 * key + part.getMeasuredHeight();
+                }
+            }
+        }
+        return key;
     }
 
     private static String name(View view) {
@@ -374,6 +480,36 @@ final class GlassLayout implements ViewTreeObserver.OnGlobalLayoutListener {
         return Build.VERSION.SDK_INT >= 30
                 ? insets.getInsets(WindowInsets.Type.navigationBars()).bottom
                 : insets.getStableInsetBottom();
+    }
+
+    /**
+     * Pads the tab pages, but walks their view trees at most every {@link #SCAN_INTERVAL_MS}
+     * while nothing obvious about them changed: a global layout fires for every layout in the
+     * window (list binds, device status updates). A skipped scan runs once the interval has
+     * passed, so the last state is always handled.
+     */
+    private boolean scanPages(int overlap) {
+        int key = 31 * 17 + overlap;
+        key = 31 * key + content.getWidth();
+        key = 31 * key + content.getHeight();
+        for (int i = 0; i < content.getChildCount(); i++) {
+            View page = content.getChildAt(i);
+            key = 31 * key + System.identityHashCode(page);
+            key = 31 * key + page.getVisibility();
+            key = 31 * key + page.getHeight();
+        }
+        long now = SystemClock.uptimeMillis();
+        if (!forceScan && key == scanKey && now - scannedAt < SCAN_INTERVAL_MS) {
+            if (!scanScheduled) {
+                scanScheduled = true;
+                navigation.postDelayed(deferredScan, SCAN_INTERVAL_MS - (now - scannedAt));
+            }
+            return false;
+        }
+        forceScan = false;
+        scanKey = key;
+        scannedAt = now;
+        return updatePadding(overlap);
     }
 
     private boolean updatePadding(int overlap) {
@@ -447,7 +583,7 @@ final class GlassLayout implements ViewTreeObserver.OnGlobalLayoutListener {
             boolean clipToPadding = extra == 0 && original.clipToPadding;
             if (group.getClipToPadding() != clipToPadding) {
                 group.setClipToPadding(clipToPadding);
-                changed("clipToPadding of " + name(view));
+                changed(key("clipToPadding", view), clipToPadding ? 1 : 0);
                 changed = true;
             }
         }
@@ -462,7 +598,7 @@ final class GlassLayout implements ViewTreeObserver.OnGlobalLayoutListener {
         original.extra = extra;
         view.setPadding(view.getPaddingLeft(), view.getPaddingTop(), view.getPaddingRight(),
                 original.bottom + extra);
-        changed("page padding of " + name(view));
+        changed(key("page padding", view), original.bottom + extra);
         return true;
     }
 

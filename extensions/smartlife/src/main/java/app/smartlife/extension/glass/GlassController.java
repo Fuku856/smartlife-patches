@@ -31,6 +31,7 @@ final class GlassController implements View.OnAttachStateChangeListener,
     final GlassTouch touch;
     final GlassSurfaceMotion surfaceMotion;
     final GlassLayout layout;
+    private final GlassBackdropLayout content;
     final GlassSpring position = new GlassSpring(520f, 0.78f, 0.15f);
     final GlassSpring width = new GlassSpring(520f, 0.85f, 0.15f);
     final GlassSpring pressure = new GlassSpring(400f, 0.72f, 0.001f);
@@ -51,6 +52,7 @@ final class GlassController implements View.OnAttachStateChangeListener,
         lens = new GlassLensDrawable(this);
         touch = new GlassTouch(this);
         layout = new GlassLayout(navigation, content, divider);
+        this.content = content;
         navigation.setOnTouchListener(touch);
         navigation.setMotionEventSplittingEnabled(false);
     }
@@ -97,6 +99,8 @@ final class GlassController implements View.OnAttachStateChangeListener,
     @Override public boolean onPreDraw() {
         // INavBar.c() sets a plain background color on the TabWidget; put the glass back.
         if (navigation.getBackground() != material) navigation.setBackground(material);
+        // Keep the backgrounds seen through the glass current.
+        content.refreshBackdrop();
         if (boundItems.size() > menu.getChildCount()) {
             // The app cleared and rebuilt its tabs; forget the views that are gone.
             boundItems.removeIf(item -> item.getParent() != menu);
