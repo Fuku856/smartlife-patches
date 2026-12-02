@@ -41,6 +41,8 @@ Long-press the settings button at the top of the profile tab (or the toolbar of 
 
 Changes take effect after restarting the app; you are asked to restart when closing this screen. Ads and telemetry are removed while patching, so they have no in-app switch.
 
+The bottom of the screen shows the patches version and a link to this repository.
+
 ## 🩹 Patches list
 
 <!-- PATCHES_START EXPANDED -->

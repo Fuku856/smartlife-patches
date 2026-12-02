@@ -6,11 +6,13 @@ import android.content.Context;
 import android.content.ContextWrapper;
 import android.content.Intent;
 import android.content.res.ColorStateList;
+import android.net.Uri;
 import android.util.Log;
 import android.util.TypedValue;
 import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
+import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.SeekBar;
@@ -200,6 +202,8 @@ public final class SmartLifeSettingsScreen {
             note.setAlpha(0.6f);
             root.addView(note);
 
+            addAboutSection(context, root);
+
             // Every value is committed as soon as it changes, so "Save" only closes the screen.
             new AlertDialog.Builder(context)
                     .setTitle("SmartLife Patches")
@@ -227,6 +231,78 @@ public final class SmartLifeSettingsScreen {
             root.addView(row);
         }
         return true;
+    }
+
+    private static final String REPO_NAME = "Fuku856/smartlife-patches";
+    private static final String REPO_URL = "https://github.com/" + REPO_NAME;
+
+    /** Version and repository link, at the bottom of the screen. */
+    private static void addAboutSection(Context context, LinearLayout root) {
+        List<View> aboutRows = new ArrayList<>();
+        aboutRows.add(infoRow(context, "SmartLife Patches",
+                "v" + BuildConfig.PATCHES_VERSION + "  ·  by Fuku856  ·  GPLv3", null, false));
+        aboutRows.add(infoRow(context, "GitHub", REPO_NAME, REPO_URL, true));
+        addSection(root, context, text("このパッチについて", "About"), aboutRows, true);
+    }
+
+    /**
+     * A row with a title and a summary. With a {@code url} it opens that link when tapped;
+     * {@code gitHubIcon} shows the GitHub mark in front of the texts.
+     */
+    private static View infoRow(final Context context, String title, String summary,
+                                final String url, boolean gitHubIcon) {
+        LinearLayout row = new LinearLayout(context);
+        row.setOrientation(LinearLayout.HORIZONTAL);
+        row.setGravity(Gravity.CENTER_VERTICAL);
+        row.setPadding(0, dp(context, 10), 0, dp(context, 10));
+
+        LinearLayout texts = new LinearLayout(context);
+        texts.setOrientation(LinearLayout.VERTICAL);
+        texts.setLayoutParams(new LinearLayout.LayoutParams(
+                0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+
+        TextView t = new TextView(context);
+        t.setText(title);
+        t.setTextSize(16);
+        texts.addView(t);
+
+        TextView s = new TextView(context);
+        s.setText(summary);
+        s.setTextSize(12);
+        s.setAlpha(0.6f);
+        texts.addView(s);
+
+        if (gitHubIcon) {
+            int size = dp(context, 24);
+            ImageView image = new ImageView(context);
+            // Follow the text color so the mark stays visible in dark mode.
+            image.setImageDrawable(new GitHubIcon(t.getCurrentTextColor(), size));
+            LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(size, size);
+            params.rightMargin = dp(context, 14);
+            row.addView(image, params);
+        }
+        row.addView(texts);
+
+        if (url != null) {
+            TypedValue ripple = new TypedValue();
+            if (context.getTheme().resolveAttribute(
+                    android.R.attr.selectableItemBackground, ripple, true)) {
+                row.setBackgroundResource(ripple.resourceId);
+            }
+            row.setOnClickListener(v -> openUrl(context, url));
+        }
+        return row;
+    }
+
+    private static void openUrl(Context context, String url) {
+        try {
+            Intent intent = new Intent(Intent.ACTION_VIEW, Uri.parse(url));
+            if (!(context instanceof Activity)) intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+            context.startActivity(intent);
+        } catch (Throwable e) {
+            Toast.makeText(context, text("リンクを開けませんでした", "Could not open the link"),
+                    Toast.LENGTH_SHORT).show();
+        }
     }
 
     private static void setRowsEnabled(List<View> rows, boolean enabled) {

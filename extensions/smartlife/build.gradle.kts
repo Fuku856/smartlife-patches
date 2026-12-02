@@ -9,6 +9,13 @@ android {
 
     defaultConfig {
         minSdk = 24
+        // Shown on the in-app settings screen. Semantic release bumps gradle.properties
+        // before it builds, so a release carries its own version.
+        buildConfigField("String", "PATCHES_VERSION", "\"${rootProject.version}\"")
+    }
+
+    buildFeatures {
+        buildConfig = true
     }
 }
 
