@@ -18,11 +18,11 @@ import android.widget.Switch;
 import android.widget.TextView;
 import android.widget.Toast;
 
+import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Locale;
 import java.util.Map;
-
-import app.smartlife.extension.glass.LiquidGlass;
 
 /**
  * A self-contained "SmartLife Patches" settings screen, built programmatically so it needs no
@@ -31,6 +31,10 @@ import app.smartlife.extension.glass.LiquidGlass;
  */
 @SuppressWarnings("unused")
 public final class SmartLifeSettingsScreen {
+
+    private interface BooleanCallback {
+        void onChanged(boolean value);
+    }
 
     private SmartLifeSettingsScreen() {}
 
@@ -76,86 +80,114 @@ public final class SmartLifeSettingsScreen {
             root.setPadding(pad, pad, pad, pad);
             scroll.addView(root);
 
-            root.addView(toggleRow(context, tracker,
-                    text("AIアシスタントを非表示", "Hide AI assistant"),
-                    text("Hey Tuya の AI バー・AI タブ・フローティングボール・ショートカットを隠します。",
-                            "Hide the Hey Tuya AI bar, AI tab, floating ball and shortcut."),
-                    SmartLifeSettings.KEY_HIDE_AI, true));
+            boolean hasAnySection = false;
 
-            root.addView(toggleRow(context, tracker,
-                    text("ホームのおすすめを非表示", "Hide home recommendations"),
-                    text("ホーム画面の「おすすめ」カードを表示しません。",
-                            "Hide the \"Recommended\" cards on the home screen."),
-                    SmartLifeSettings.KEY_HIDE_HOME_RECOMMENDATIONS, true));
+            List<View> aiRows = new ArrayList<>();
+            if (SmartLifeSettings.isPatchApplied(SmartLifeSettings.PATCH_HIDE_AI)) {
+                aiRows.add(toggleRow(context, tracker,
+                        text("AIアシスタントを非表示", "Hide AI assistant"),
+                        text("Hey Tuya の AI バー・AI タブ・フローティングボール・ショートカットを隠します。",
+                                "Hide the Hey Tuya AI bar, AI tab, floating ball and shortcut."),
+                        SmartLifeSettings.KEY_HIDE_AI, true, null));
+            }
+            hasAnySection |= addSection(root, context, text("AI", "AI"), aiRows, hasAnySection);
 
-            root.addView(toggleRow(context, tracker,
-                    text("Smart App タブを非表示", "Hide Smart App tab"),
-                    text("スマートタブ上部の「Smart App」タブ (AI アプリ作成) を表示しません。",
-                            "Hide the \"Smart App\" (AI app builder) tab on the smart tab."),
-                    SmartLifeSettings.KEY_HIDE_SMART_APP_TAB, true));
+            List<View> homeRows = new ArrayList<>();
+            if (SmartLifeSettings.isPatchApplied(SmartLifeSettings.PATCH_HIDE_HOME_RECOMMENDATIONS)) {
+                homeRows.add(toggleRow(context, tracker,
+                        text("ホームのおすすめを非表示", "Hide home recommendations"),
+                        text("ホーム画面の「おすすめ」カードを表示しません。",
+                                "Hide the \"Recommended\" cards on the home screen."),
+                        SmartLifeSettings.KEY_HIDE_HOME_RECOMMENDATIONS, true, null));
+            }
+            hasAnySection |= addSection(root, context, text("ホーム", "Home"), homeRows, hasAnySection);
 
-            root.addView(toggleRow(context, tracker,
-                    text("シーンのお勧めを非表示", "Hide scene recommendations"),
-                    text("自動化・ワンクリック実行の一覧の下に出る「お勧め」を表示しません。",
-                            "Hide the recommended scenes under the automation and tap-to-run lists."),
-                    SmartLifeSettings.KEY_HIDE_SCENE_RECOMMENDATIONS, true));
+            List<View> smartRows = new ArrayList<>();
+            if (SmartLifeSettings.isPatchApplied(SmartLifeSettings.PATCH_HIDE_SMART_APP_TAB)) {
+                smartRows.add(toggleRow(context, tracker,
+                        text("Smart App タブを非表示", "Hide Smart App tab"),
+                        text("スマートタブ上部の「Smart App」タブ (AI アプリ作成) を表示しません。",
+                                "Hide the \"Smart App\" (AI app builder) tab on the smart tab."),
+                        SmartLifeSettings.KEY_HIDE_SMART_APP_TAB, true, null));
+            }
+            if (SmartLifeSettings.isPatchApplied(SmartLifeSettings.PATCH_HIDE_SCENE_RECOMMENDATIONS)) {
+                smartRows.add(toggleRow(context, tracker,
+                        text("シーンのお勧めを非表示", "Hide scene recommendations"),
+                        text("自動化・ワンクリック実行の一覧の下に出る「お勧め」を表示しません。",
+                                "Hide the recommended scenes under the automation and tap-to-run lists."),
+                        SmartLifeSettings.KEY_HIDE_SCENE_RECOMMENDATIONS, true, null));
+            }
+            hasAnySection |= addSection(root, context, text("スマート", "Smart"), smartRows, hasAnySection);
 
-            TextView navHeader = new TextView(context);
-            navHeader.setText(text("ナビゲーションバー", "Navigation bar"));
-            navHeader.setTextSize(13);
-            navHeader.setAlpha(0.7f);
-            navHeader.setPadding(0, dp(context, 18), 0, dp(context, 2));
-            root.addView(navHeader);
-
-            // Only when the "Liquid glass navigation bar" patch is applied.
-            if (LiquidGlass.isPatched(context)) {
-                root.addView(toggleRow(context, tracker,
+            List<View> navRows = new ArrayList<>();
+            if (SmartLifeSettings.isPatchApplied(SmartLifeSettings.PATCH_LIQUID_GLASS)) {
+                final List<View> glassChildren = new ArrayList<>();
+                navRows.add(toggleRow(context, tracker,
                         text("Liquid Glass", "Liquid glass"),
                         text("下部バーを、背後の画面を屈折させる浮いたガラスのカプセルにします"
                                         + "（屈折は Android 13 以降）。",
                                 "Show the bottom bar as a floating glass capsule that refracts the "
                                         + "screen behind it (refraction needs Android 13 or newer)."),
-                        SmartLifeSettings.KEY_LIQUID_GLASS_NAV, true));
-                root.addView(toggleRow(context, tracker,
+                        SmartLifeSettings.KEY_LIQUID_GLASS_NAV, true,
+                        enabled -> setRowsEnabled(glassChildren, enabled)));
+
+                glassChildren.add(toggleRow(context, tracker,
                         text("屈折エフェクト", "Refraction"),
                         text("背後の画面をガラス越しに屈折させます（Android 13 以降）。"
                                         + "オフにすると半透明のガラスになり、動作が軽くなります。",
                                 "Refract the screen behind the glass (Android 13 or newer). Off "
                                         + "uses a translucent glass, which is lighter."),
-                        SmartLifeSettings.KEY_LIQUID_GLASS_REFRACTION, true));
-                root.addView(toggleRow(context, tracker,
+                        SmartLifeSettings.KEY_LIQUID_GLASS_REFRACTION, true, null));
+                glassChildren.add(toggleRow(context, tracker,
                         text("タブのラベルを表示", "Show tab labels"),
                         text("オフにするとアイコンだけになります。",
                                 "Turn off to show only the icons."),
-                        SmartLifeSettings.KEY_LIQUID_GLASS_LABELS, true));
-                root.addView(sliderRow(context, tracker,
+                        SmartLifeSettings.KEY_LIQUID_GLASS_LABELS, true, null));
+                glassChildren.add(sliderRow(context, tracker,
                         text("バーの下の余白", "Bar bottom gap"),
                         SmartLifeSettings.KEY_LIQUID_GLASS_BOTTOM,
                         SmartLifeSettings.LIQUID_GLASS_BOTTOM_RANGE, "dp"));
-                root.addView(sliderRow(context, tracker,
+                glassChildren.add(sliderRow(context, tracker,
                         text("バーの左右の余白", "Bar side gap"),
                         SmartLifeSettings.KEY_LIQUID_GLASS_SIDE,
                         SmartLifeSettings.LIQUID_GLASS_SIDE_RANGE, "dp"));
+
+                boolean glassEnabled = SmartLifeSettings.getBoolean(
+                        SmartLifeSettings.KEY_LIQUID_GLASS_NAV, true);
+                setRowsEnabled(glassChildren, glassEnabled);
+                navRows.addAll(glassChildren);
             }
 
-            root.addView(toggleRow(context, tracker,
-                    text("Explore（発見）タブを非表示", "Hide Explore tab"),
-                    text("下部バーから Explore（発見）タブを取り除きます。",
-                            "Remove the Explore tab from the bottom bar."),
-                    SmartLifeSettings.KEY_HIDE_NAV_EXPLORE, false));
+            if (SmartLifeSettings.isPatchApplied(SmartLifeSettings.PATCH_HIDE_NAVIGATION_TABS)) {
+                navRows.add(toggleRow(context, tracker,
+                        text("Explore（発見）タブを非表示", "Hide Explore tab"),
+                        text("下部バーから Explore（発見）タブを取り除きます。",
+                                "Remove the Explore tab from the bottom bar."),
+                        SmartLifeSettings.KEY_HIDE_NAV_EXPLORE, false, null));
+                navRows.add(toggleRow(context, tracker,
+                        text("スマートタブを非表示", "Hide Smart tab"),
+                        text("下部バーからスマートタブを取り除きます。シーン・自動化の画面に入れなくなります。",
+                                "Remove the Smart tab from the bottom bar. Scenes and automations "
+                                        + "can no longer be opened."),
+                        SmartLifeSettings.KEY_HIDE_NAV_SMART, false, null));
+                navRows.add(toggleRow(context, tracker,
+                        text("Mall タブを非表示", "Hide Mall tab"),
+                        text("下部バーから Mall（ショップ）タブを取り除きます（表示される地域のみ）。",
+                                "Remove the Mall (shop) tab from the bottom bar, where it is shown."),
+                        SmartLifeSettings.KEY_HIDE_NAV_MALL, false, null));
+            }
+            hasAnySection |= addSection(root, context,
+                    text("ナビゲーションバー", "Navigation bar"), navRows, hasAnySection);
 
-            root.addView(toggleRow(context, tracker,
-                    text("スマートタブを非表示", "Hide Smart tab"),
-                    text("下部バーからスマートタブを取り除きます。シーン・自動化の画面に入れなくなります。",
-                            "Remove the Smart tab from the bottom bar. Scenes and automations "
-                                    + "can no longer be opened."),
-                    SmartLifeSettings.KEY_HIDE_NAV_SMART, false));
-
-            root.addView(toggleRow(context, tracker,
-                    text("Mall タブを非表示", "Hide Mall tab"),
-                    text("下部バーから Mall（ショップ）タブを取り除きます（表示される地域のみ）。",
-                            "Remove the Mall (shop) tab from the bottom bar, where it is shown."),
-                    SmartLifeSettings.KEY_HIDE_NAV_MALL, false));
+            if (!hasAnySection) {
+                TextView empty = new TextView(context);
+                empty.setText(text(
+                        "アプリ内で切り替えられるパッチは適用されていません。",
+                        "No runtime-configurable patches are applied."));
+                empty.setTextSize(14);
+                empty.setAlpha(0.7f);
+                root.addView(empty);
+            }
 
             TextView note = new TextView(context);
             note.setText(text(
@@ -181,9 +213,43 @@ public final class SmartLifeSettingsScreen {
         }
     }
 
+    /** Adds a section header and its rows only when {@code rows} is non-empty. */
+    private static boolean addSection(LinearLayout root, Context context, String title,
+                                      List<View> rows, boolean hasPreviousSection) {
+        if (rows.isEmpty()) return false;
+        TextView header = new TextView(context);
+        header.setText(title);
+        header.setTextSize(13);
+        header.setAlpha(0.7f);
+        header.setPadding(0, hasPreviousSection ? dp(context, 18) : 0, 0, dp(context, 2));
+        root.addView(header);
+        for (View row : rows) {
+            root.addView(row);
+        }
+        return true;
+    }
+
+    private static void setRowsEnabled(List<View> rows, boolean enabled) {
+        for (View row : rows) {
+            setViewTreeEnabled(row, enabled);
+            row.setAlpha(enabled ? 1f : 0.4f);
+        }
+    }
+
+    private static void setViewTreeEnabled(View view, boolean enabled) {
+        view.setEnabled(enabled);
+        if (view instanceof ViewGroup) {
+            ViewGroup group = (ViewGroup) view;
+            for (int i = 0; i < group.getChildCount(); i++) {
+                setViewTreeEnabled(group.getChildAt(i), enabled);
+            }
+        }
+    }
+
     private static View toggleRow(final Context context, final ChangeTracker tracker,
                                   String title, String summary,
-                                  final String key, boolean defaultValue) {
+                                  final String key, boolean defaultValue,
+                                  final BooleanCallback onToggled) {
         LinearLayout row = new LinearLayout(context);
         row.setOrientation(LinearLayout.HORIZONTAL);
         row.setGravity(Gravity.CENTER_VERTICAL);
@@ -212,16 +278,25 @@ public final class SmartLifeSettingsScreen {
         final boolean[] reverting = {false};
         sw.setOnCheckedChangeListener((button, isChecked) -> {
             if (reverting[0]) return;
-            if (SmartLifeSettings.setBoolean(key, isChecked)) {
-                tracker.update(key, isChecked);
-            } else {
+            if (!SmartLifeSettings.setBoolean(key, isChecked)) {
                 // Never silently drop a change: tell the user and revert the switch.
                 Toast.makeText(context, text("設定を保存できませんでした",
                         "Could not save the setting"), Toast.LENGTH_SHORT).show();
                 reverting[0] = true;
                 button.setChecked(!isChecked);
                 reverting[0] = false;
+                return;
             }
+            tracker.update(key, isChecked);
+            if (onToggled != null) onToggled.onChanged(isChecked);
+        });
+
+        TypedValue ripple = new TypedValue();
+        if (context.getTheme().resolveAttribute(android.R.attr.selectableItemBackground, ripple, true)) {
+            row.setBackgroundResource(ripple.resourceId);
+        }
+        row.setOnClickListener(v -> {
+            if (v.isEnabled() && sw.isEnabled()) sw.toggle();
         });
 
         row.addView(texts);
@@ -258,7 +333,9 @@ public final class SmartLifeSettingsScreen {
         if (context.getTheme().resolveAttribute(android.R.attr.selectableItemBackground, ripple, true)) {
             row.setBackgroundResource(ripple.resourceId);
         }
-        row.setOnClickListener(v -> showSliderDialog(context, tracker, title, key, range, unit, value));
+        row.setOnClickListener(v -> {
+            if (v.isEnabled()) showSliderDialog(context, tracker, title, key, range, unit, value);
+        });
         return row;
     }
 

@@ -10,6 +10,9 @@ import app.smartlife.patches.smartlife.shared.localRegisterCount
 import app.smartlife.patches.smartlife.shared.logInfo
 import app.smartlife.patches.smartlife.shared.logWarning
 import app.smartlife.patches.smartlife.shared.matchAllLogged
+import app.smartlife.patches.smartlife.shared.settings.PATCH_HIDE_NAVIGATION_TABS
+import app.smartlife.patches.smartlife.shared.settings.appliedPatchesPatch
+import app.smartlife.patches.smartlife.shared.settings.markPatchApplied
 import app.smartlife.patches.smartlife.shared.signature
 import com.android.tools.smali.dexlib2.AccessFlags
 import com.android.tools.smali.dexlib2.Opcode
@@ -30,7 +33,7 @@ val hideNavigationTabsPatch = bytecodePatch(
     compatibleWith(COMPATIBILITY_SMARTLIFE)
 
     // Provides the extension and the captured app context.
-    dependsOn(spoofSignaturePatch)
+    dependsOn(spoofSignaturePatch, appliedPatchesPatch)
 
     execute {
         // R8 may duplicate the builder between releases, so every copy is filtered.
@@ -42,6 +45,7 @@ val hideNavigationTabsPatch = bytecodePatch(
                     "(matches: ${matches.map { it.originalMethod.signature }})"
             )
         }
+        markPatchApplied(PATCH_HIDE_NAVIGATION_TABS)
     }
 }
 

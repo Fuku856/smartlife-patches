@@ -7,9 +7,12 @@ import android.util.Log;
 
 import java.lang.reflect.Field;
 import java.util.ArrayList;
+import java.util.Collections;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 
 /**
@@ -25,6 +28,15 @@ import java.util.concurrent.ConcurrentHashMap;
 public final class SmartLifeSettings {
     private static final String PREFS = "smartlife_patches";
     static final String LOG_TAG = "SmartLifePatches";
+
+    // Patch IDs recorded at patch time by appliedPatchesPatch; keep in sync with AppliedPatchesPatch.kt.
+    static final String PATCH_HIDE_AI = "hide_ai";
+    static final String PATCH_HIDE_HOME_RECOMMENDATIONS = "hide_home_recommendations";
+    static final String PATCH_HIDE_SMART_APP_TAB = "hide_smart_app_tab";
+    static final String PATCH_HIDE_SCENE_RECOMMENDATIONS = "hide_scene_recommendations";
+    static final String PATCH_HIDE_NAVIGATION_TABS = "hide_navigation_tabs";
+    static final String PATCH_LIQUID_GLASS = "liquid_glass_navigation";
+
     static final String KEY_HIDE_AI = "hide_ai_assistant";
     static final String KEY_HIDE_HOME_RECOMMENDATIONS = "hide_home_recommendations";
     static final String KEY_HIDE_SMART_APP_TAB = "hide_smart_app_tab";
@@ -51,9 +63,38 @@ public final class SmartLifeSettings {
     private static final String TAB_MALL = "mall";
     private static final String TAB_PROFILE = "thing_personal";
 
+    /** Runtime-configurable patches that were applied when building this APK. */
+    private static final Set<String> APPLIED_PATCHES;
+
+    static {
+        Set<String> applied = new HashSet<>();
+        try {
+            for (String entry : appliedPatchesSpec().split(";")) {
+                if (entry.isEmpty() || entry.startsWith("@")) continue;
+                applied.add(entry);
+            }
+        } catch (Throwable ignored) {
+        }
+        APPLIED_PATCHES = Collections.unmodifiableSet(applied);
+    }
+
     private static Context appContext;
 
     private SmartLifeSettings() {}
+
+    /**
+     * Rewritten at patch time: appliedPatchesPatch appends ";id" entries to this string constant
+     * (found by its "@smartlife-applied-patches@" prefix). Must stay a plain string literal, and
+     * the marker must not appear anywhere else.
+     */
+    private static String appliedPatchesSpec() {
+        return "@smartlife-applied-patches@";
+    }
+
+    /** Whether the runtime-configurable patch identified by {@code patchId} was applied. */
+    static boolean isPatchApplied(String patchId) {
+        return patchId != null && APPLIED_PATCHES.contains(patchId);
+    }
 
     static void init(Context context) {
         if (context == null || appContext != null) return;
