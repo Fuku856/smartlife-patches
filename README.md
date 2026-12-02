@@ -6,7 +6,7 @@ Morphe patches for the SmartLife app (`com.tuya.smartlife`): hide the AI assista
 
 SmartLife 7.0 rebuilt the app around the "Hey Tuya" AI assistant. These patches get it out of the way:
 
-- 🤖 Hide the "Hey Tuya" AI assistant and the "Smart App" tab
+- 🤖 Hide the "Hey Tuya" AI assistant, its "Plus" badge and the "Smart App" tab
 - 🚫 Remove in-app ads and promotional banners
 - 🔒 Disable analytics, log upload and attribution tracking
 - 🧹 Hide recommendations on the home screen and under your scenes
