@@ -288,6 +288,8 @@ public final class SmartLifeSettingsScreen {
             ImageView image = new ImageView(context);
             // Follow the text color so the mark stays visible in dark mode.
             image.setImageDrawable(new GitHubIcon(t.getCurrentTextColor(), size));
+            // Decorative: the row's texts already say "GitHub" to screen readers.
+            image.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
             LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(size, size);
             params.rightMargin = dp(context, 14);
             row.addView(image, params);
@@ -308,8 +310,15 @@ public final class SmartLifeSettingsScreen {
     private static void openUrl(Context context, String url) {
         try {
             Intent intent = new Intent(Intent.ACTION_VIEW, Uri.parse(url));
-            if (!(context instanceof Activity)) intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
-            context.startActivity(intent);
+            // The view's context is often a ContextThemeWrapper around the Activity; start from
+            // the Activity so the browser opens on top of the app instead of as a new task.
+            Activity activity = findActivity(context);
+            if (activity != null) {
+                activity.startActivity(intent);
+            } else {
+                intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                context.startActivity(intent);
+            }
         } catch (Throwable e) {
             Toast.makeText(context, text("リンクを開けませんでした", "Could not open the link"),
                     Toast.LENGTH_SHORT).show();
