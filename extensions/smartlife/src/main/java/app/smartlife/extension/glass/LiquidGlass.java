@@ -28,23 +28,7 @@ public final class LiquidGlass {
     static final int ACTIVE_LIGHT = 0xff207cff;
     static final int ACTIVE_DARK = 0xff4a95ff;
 
-    /** Bool resource the "Liquid glass navigation bar" patch adds; kept in sync with the patch. */
-    private static final String PATCHED_MARKER = "smartlife_patches_liquid_glass";
-
     private LiquidGlass() {}
-
-    /**
-     * Whether the "Liquid glass navigation bar" patch is applied. Read from a resource the patch
-     * adds, so it does not depend on the home screen having been created in this process.
-     */
-    public static boolean isPatched(Context context) {
-        try {
-            return context.getResources().getIdentifier(
-                    PATCHED_MARKER, "bool", context.getPackageName()) != 0;
-        } catch (Throwable t) {
-            return false;
-        }
-    }
 
     static int bottomMarginDp() {
         try {

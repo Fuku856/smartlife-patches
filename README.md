@@ -30,14 +30,14 @@ Click the button below, or manually add this repo URL to Morphe Manager: https:/
 
 ### ⚙️ In-app settings
 
-Long-press the settings button at the top of the profile tab (or the toolbar of the Settings screen) to open **SmartLife Patches**. There you can turn these on or off:
+Long-press the settings button at the top of the profile tab (or the toolbar of the Settings screen) to open **SmartLife Patches**. Only controls for patches you applied are shown; you can turn these on or off:
 
-- Hide AI assistant
-- Hide home recommendations
-- Hide Smart App tab
-- Hide scene recommendations
-- Hide the Explore, Smart and Mall tabs of the navigation bar (one switch each; all shown by default)
-- Liquid glass navigation bar, with its refraction, tab labels, and the bottom and side gaps of the floating bar (only shown when the "Liquid glass navigation bar" patch is applied; on by default)
+- **AI**: Hide AI assistant
+- **Home**: Hide home recommendations
+- **Smart**: Hide Smart App tab, Hide scene recommendations
+- **Navigation bar**:
+  - Liquid glass navigation bar, with its refraction, tab labels, and the bottom and side gaps of the floating bar (on by default when the patch is applied)
+  - Hide the Explore, Smart and Mall tabs (one switch each; all shown by default)
 
 Fully close and reopen the app to apply a change. Ads and telemetry are removed while patching, so they have no in-app switch.
 

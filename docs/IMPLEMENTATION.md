@@ -273,10 +273,28 @@ environment does **not** have that scope, so the project cannot be built/verifie
   TabWidget just has 2 to 5 children. Nothing assumes a count: the capsule width, lens size and
   drag targets come from the visible children, and rebuilt tabs (`ThingFragmentTabHost.b()`
   clears them on a tab-set change) are bound again on the next pre-draw.
-- Runtime toggle `liquid_glass_navigation` (default on). The settings row is only shown when the
-  patch is applied: the patch adds the bool resource `smartlife_patches_liquid_glass` to
-  `res/values/bools.xml`, and `LiquidGlass.isPatched(Context)` looks it up. (Process state such
-  as "the layout was inflated" is not enough: a process restored straight into the Settings
-  screen has not built the home screen yet.) The patch itself is off by default (experimental).
+- Runtime toggle `liquid_glass_navigation` (default on). The patch itself is off by default
+  (experimental).
 - Not covered: the `AppShellActivity` variant (`appshell_activity_multi_page`, a
   NoScrollViewPager with `ll_narbar`), used by some app shells instead of `FamilyHomeActivity`.
+
+## 2026-12-01: Restructured in-app settings & applied-patch tracking
+- **Unified applied-patch marker** (`shared/settings/AppliedPatchesPatch.kt`): replaces Liquid
+  Glass's `res/values/bools.xml` marker (`smartlife_patches_liquid_glass`) with a single
+  bytecode constant marker (`SmartLifeSettings.appliedPatchesSpec()`, rewritten in `finalize`
+  just like `ConfigOverrides.fixedSpec()`). Every runtime-configurable patch (`Hide AI assistant`,
+  `Hide home recommendations`, `Hide Smart App tab`, `Hide scene recommendations`, `Hide
+  navigation tabs`, `Liquid glass navigation bar`) calls `markPatchApplied(id)` after its hooks
+  succeed.
+- **Fix: `Hide AI assistant` skipped in Morphe**: previously `ConfigOverrides.lookup` always
+  applied `AI_KEYS` whenever `configOverridePatch` was included (e.g. via `Hide ads` or
+  `Disable telemetry`), hiding AI even if `Hide AI assistant` was unchecked. It now checks
+  `SmartLifeSettings.isPatchApplied(PATCH_HIDE_AI)` first.
+- **Settings screen** (`SmartLifeSettingsScreen`):
+  - Only shows toggles/sections for patches that were actually applied; empty sections are
+    omitted, and if no runtime-configurable patches are applied an empty-state note is shown.
+  - Grouped into four sections: AI, Home, Smart, Navigation bar.
+  - Liquid Glass child settings (refraction, labels, bottom/side gaps) are disabled and dimmed
+    whenever the Liquid Glass master switch is off.
+  - Toggle rows support full-row taps with ripple feedback, and save callbacks track whether
+    any setting was changed during the dialog session (groundwork for #29).
