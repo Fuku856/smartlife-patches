@@ -54,7 +54,11 @@ internal val appliedPatchesPatch = bytecodePatch(
         if (appliedPatches.isEmpty()) return@finalize
 
         // Append ";id" entries to the marker string returned by SmartLifeSettings.appliedPatchesSpec().
-        val method = mutableClassDefBy(EXTENSION_CLASS).methods.first { it.name == "appliedPatchesSpec" }
+        val method = mutableClassDefBy(EXTENSION_CLASS).methods.firstOrNull { it.name == "appliedPatchesSpec" }
+        if (method == null) {
+            logWarning("SmartLifeSettings.appliedPatchesSpec not found: applied patches not recorded")
+            return@finalize
+        }
         val index = method.instructions.indexOfFirst { instruction ->
             instruction.opcode == Opcode.CONST_STRING &&
                 ((instruction as ReferenceInstruction).reference as StringReference)

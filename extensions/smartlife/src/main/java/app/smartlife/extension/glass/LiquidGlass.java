@@ -8,12 +8,14 @@
  */
 package app.smartlife.extension.glass;
 
+import android.animation.ValueAnimator;
 import android.content.Context;
 import android.graphics.Canvas;
 import android.graphics.Paint;
 import android.graphics.RectF;
 import android.graphics.RenderNode;
 import android.os.Build;
+import android.provider.Settings;
 import android.util.Log;
 import android.view.View;
 import android.view.ViewGroup;
@@ -67,6 +69,21 @@ public final class LiquidGlass {
             return SmartLifeSettings.liquidGlassNavigation();
         } catch (Throwable t) {
             return false;
+        }
+    }
+
+    /**
+     * Whether animations are on (the developer option "Animator duration scale" is not off).
+     * ValueAnimator.areAnimatorsEnabled() only exists on Android 8.0 (API 26) and newer; the
+     * extension runs on 7.0, so older versions read the setting it is based on.
+     */
+    static boolean animatorsEnabled(Context context) {
+        if (Build.VERSION.SDK_INT >= 26) return ValueAnimator.areAnimatorsEnabled();
+        try {
+            return Settings.Global.getFloat(context.getContentResolver(),
+                    Settings.Global.ANIMATOR_DURATION_SCALE, 1f) != 0f;
+        } catch (Throwable t) {
+            return true;
         }
     }
 

@@ -3,7 +3,6 @@
  */
 package app.smartlife.extension.glass;
 
-import android.animation.ValueAnimator;
 import android.graphics.Color;
 import android.view.Choreographer;
 import android.view.View;
@@ -216,7 +215,7 @@ final class GlassController implements View.OnAttachStateChangeListener,
     }
 
     private void scheduleFrame() {
-        if (!ValueAnimator.areAnimatorsEnabled()) {
+        if (!LiquidGlass.animatorsEnabled(navigation.getContext())) {
             position.snap(position.target);
             width.snap(width.target);
             pressure.snap(pressure.target);

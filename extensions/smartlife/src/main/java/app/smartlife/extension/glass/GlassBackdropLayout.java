@@ -1,6 +1,7 @@
 package app.smartlife.extension.glass;
 
 import android.content.Context;
+import android.annotation.TargetApi;
 import android.graphics.Canvas;
 import android.graphics.RecordingCanvas;
 import android.graphics.RenderNode;
@@ -84,6 +85,7 @@ public final class GlassBackdropLayout extends FrameLayout {
     }
 
     /** Kept in its own class so the RenderNode API is only resolved on Android 13+. */
+    @TargetApi(33)
     private static final class Recorder {
         final RenderNode node = new RenderNode("SmartLife glass backdrop source");
         final RenderNode backdrop = new RenderNode("SmartLife glass backdrop with backgrounds");
