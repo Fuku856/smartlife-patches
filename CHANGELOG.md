@@ -1,3 +1,14 @@
+## [1.3.0-dev.3](https://github.com/Fuku856/smartlife-patches/compare/v1.3.0-dev.2...v1.3.0-dev.3) (2026-12-01)
+
+### 🐛 Bug Fixes
+
+* unwrap ContextWrapper and harden restart fallback ([769ff30](https://github.com/Fuku856/smartlife-patches/commit/769ff30f3baa8d79677d1631506f52410e2f98f1))
+
+### ✨ New Features
+
+* prompt to restart the app after changing patch settings ([741c8d0](https://github.com/Fuku856/smartlife-patches/commit/741c8d0a294976c606593805409c1883c81da438)), closes [#29](https://github.com/Fuku856/smartlife-patches/issues/29)
+* select the Liquid glass navigation bar patch by default ([9abd39c](https://github.com/Fuku856/smartlife-patches/commit/9abd39c8b15bb5c4075d1ee790576a4ea96e19b8))
+
 ## [1.3.0-dev.2](https://github.com/Fuku856/smartlife-patches/compare/v1.3.0-dev.1...v1.3.0-dev.2) (2026-12-01)
 
 ### 🐛 Bug Fixes

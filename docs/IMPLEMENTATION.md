@@ -273,8 +273,10 @@ environment does **not** have that scope, so the project cannot be built/verifie
   TabWidget just has 2 to 5 children. Nothing assumes a count: the capsule width, lens size and
   drag targets come from the visible children, and rebuilt tabs (`ThingFragmentTabHost.b()`
   clears them on a tab-set change) are bound again on the next pre-draw.
-- Runtime toggle `liquid_glass_navigation` (default on). The patch itself is off by default
-  (experimental).
+- Runtime toggle `liquid_glass_navigation` (default on). The settings rows are only shown when the
+  patch is applied (see "Restructured in-app settings & applied-patch tracking" below). The patch
+  is selected by default (it started off by default as experimental; changed on 2026-12-01 so it
+  does not have to be picked on every patch).
 - Not covered: the `AppShellActivity` variant (`appshell_activity_multi_page`, a
   NoScrollViewPager with `ll_narbar`), used by some app shells instead of `FamilyHomeActivity`.
 
@@ -296,5 +298,5 @@ environment does **not** have that scope, so the project cannot be built/verifie
   - Grouped into four sections: AI, Home, Smart, Navigation bar.
   - Liquid Glass child settings (refraction, labels, bottom/side gaps) are disabled and dimmed
     whenever the Liquid Glass master switch is off.
-  - Toggle rows support full-row taps with ripple feedback, and save callbacks track whether
-    any setting was changed during the dialog session (groundwork for #29).
+  - Toggle rows support full-row taps with ripple feedback. Every row still registers with the
+    restart prompt's `ChangeTracker` (#30), so closing the screen after a change asks to restart.

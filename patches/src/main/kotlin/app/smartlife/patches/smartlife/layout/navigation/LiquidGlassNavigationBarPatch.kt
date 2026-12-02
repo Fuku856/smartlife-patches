@@ -70,7 +70,7 @@ val liquidGlassNavigationBarPatch = resourcePatch(
         "selection lens that you can drag between tabs. The screen behind it is refracted on " +
         "Android 13 and newer; older versions get a translucent capsule. It can be switched off " +
         "in the in-app \"SmartLife Patches\" settings screen.",
-    default = false,
+    default = true,
 ) {
     compatibleWith(COMPATIBILITY_SMARTLIFE)
 

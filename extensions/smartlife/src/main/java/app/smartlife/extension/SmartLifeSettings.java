@@ -27,7 +27,7 @@ import java.util.concurrent.ConcurrentHashMap;
 @SuppressWarnings("unused")
 public final class SmartLifeSettings {
     private static final String PREFS = "smartlife_patches";
-    private static final String LOG_TAG = "SmartLifePatches";
+    static final String LOG_TAG = "SmartLifePatches";
 
     // Patch IDs recorded at patch time by appliedPatchesPatch; keep in sync with AppliedPatchesPatch.kt.
     static final String PATCH_HIDE_AI = "hide_ai";
