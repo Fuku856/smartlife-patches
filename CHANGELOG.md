@@ -1,3 +1,15 @@
+## [1.3.0-dev.5](https://github.com/Fuku856/smartlife-patches/compare/v1.3.0-dev.4...v1.3.0-dev.5) (2026-12-02)
+
+### 🐛 Bug Fixes
+
+* harden the settings screen colors and keep project metadata in one place ([9a2ed54](https://github.com/Fuku856/smartlife-patches/commit/9a2ed54aee82adb9ec00229372c903e860ee4845))
+* open links from the activity and mark local builds with uncommitted changes ([6a3c545](https://github.com/Fuku856/smartlife-patches/commit/6a3c5453eda724eb5f84484d48d79e92a3d6420b))
+
+### ✨ New Features
+
+* separate the settings screen categories with dividers ([9085419](https://github.com/Fuku856/smartlife-patches/commit/908541925310dd0c8f30fdc21c5d64936953c1e6))
+* show version and GitHub link in the settings screen ([a3b4349](https://github.com/Fuku856/smartlife-patches/commit/a3b434939c940b68d037b156f3a50fc48bde1339))
+
 ## [1.3.0-dev.4](https://github.com/Fuku856/smartlife-patches/compare/v1.3.0-dev.3...v1.3.0-dev.4) (2026-12-02)
 
 ### 🐛 Bug Fixes
