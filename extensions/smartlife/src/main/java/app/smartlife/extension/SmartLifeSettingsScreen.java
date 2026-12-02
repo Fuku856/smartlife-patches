@@ -87,12 +87,31 @@ public final class SmartLifeSettingsScreen {
             boolean hasAnySection = false;
 
             List<View> aiRows = new ArrayList<>();
-            if (SmartLifeSettings.isPatchApplied(SmartLifeSettings.PATCH_HIDE_AI)) {
+            boolean hideAiApplied = SmartLifeSettings.isPatchApplied(SmartLifeSettings.PATCH_HIDE_AI);
+            // The app shows the Plus badge only with the AI assistant, so its row is greyed out
+            // while the AI assistant is hidden.
+            final List<View> plusRows = new ArrayList<>();
+            if (hideAiApplied) {
                 aiRows.add(toggleRow(context, tracker,
                         text("AIアシスタントを非表示", "Hide AI assistant"),
                         text("Hey Tuya の AI バー・AI タブ・フローティングボール・ショートカットを隠します。",
                                 "Hide the Hey Tuya AI bar, AI tab, floating ball and shortcut."),
-                        SmartLifeSettings.KEY_HIDE_AI, true, null));
+                        SmartLifeSettings.KEY_HIDE_AI, true,
+                        hidden -> setRowsEnabled(plusRows, !hidden)));
+            }
+            if (SmartLifeSettings.isPatchApplied(SmartLifeSettings.PATCH_HIDE_AI_PLUS_BADGE)) {
+                plusRows.add(toggleRow(context, tracker,
+                        text("AI Plus バッジを非表示", "Hide AI Plus badge"),
+                        text("ホーム右上の「+」ボタン横の「Plus」(AI サブスクの体験版案内) を隠します。"
+                                        + "AI アシスタントを非表示にしている間は常に隠れます。",
+                                "Hide the \"Plus\" badge (AI subscription trial) next to the home "
+                                        + "\"+\" button. Always hidden while the AI assistant is hidden."),
+                        SmartLifeSettings.KEY_HIDE_AI_PLUS_BADGE, true, null));
+                if (hideAiApplied) {
+                    setRowsEnabled(plusRows,
+                            !SmartLifeSettings.getBoolean(SmartLifeSettings.KEY_HIDE_AI, true));
+                }
+                aiRows.addAll(plusRows);
             }
             hasAnySection |= addSection(root, context, text("AI", "AI"), aiRows, hasAnySection);
 

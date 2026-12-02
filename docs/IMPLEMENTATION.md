@@ -300,3 +300,30 @@ environment does **not** have that scope, so the project cannot be built/verifie
     whenever the Liquid Glass master switch is off.
   - Toggle rows support full-row taps with ripple feedback. Every row still registers with the
     restart prompt's `ChangeTracker` (#30), so closing the screen after a change asks to restart.
+
+## 2026-12-02: Hide AI Plus badge
+
+Separate runtime toggle for the AI "Plus" badge next to the home "+" button, so the AI
+assistant can stay while the badge goes. Analysed on 7.12.6 only.
+
+- **What the badge is**: home menu item `home_menu_ai_plus`, registered with
+  `HomeMenuService` (item `po`, view `AIPlusMenuView`; data source `mo`). It is a separate
+  item from the "+" button (`homepage_add`, registered with `AbsHomeHubService`).
+- **Visibility**: `mo.f()` returns VISIBLE only when `AIAssistantEnableServiceImpl.k0()` is
+  true, and `mo.f()` is the only caller of `k0()`. `k0()` is the AND of:
+  `n0()` (= `o0()` = PackConfig `is_ai_assistant_support`), `op.d(SHOW_HOME_PLUS)` (the
+  `show_home_plus` key inside the PackConfig JSON string `ai_assistant_cfg`, not a boolean
+  flag of its own), an entry-type check (`p55.a(ENTRY_TYPE_FIXED, "cTW8YSdhNf")`),
+  `!pa30.k()`, and `AiQuotaDetail.getPointsSource() == "TRIAL"` (it is a trial upsell).
+- **Why "Hide AI assistant" already hid it**: the `is_ai_assistant_support` term. For the same
+  reason "AI hidden, Plus shown" is not possible; the settings screen greys out the Plus switch
+  while the AI assistant is hidden.
+- **`is_aiAssistant_show_in_nav` / `is_aiAssistant_show_in_deeppull`** are read only by
+  `HomeMenuService`, for the legacy mini-app AI entry (`aiAssistant_router`) used when the AI
+  assistant is off. They do not affect the badge.
+- **Hook**: `AiPlusBadgeCheckFingerprint` (class `AIAssistantEnableServiceImpl`, `()Z`,
+  `getPointsSource()` call followed by `"TRIAL"`) gets an early `return false` while
+  `SmartLifeSettings.hideAiPlusBadge()` is on (key `hide_ai_plus_badge`, default hidden,
+  applied-patch ID `hide_ai_plus_badge`). `ConfigOverrides` cannot do this: `show_home_plus`
+  is a key inside a JSON string, and overriding `ai_assistant_cfg` would change every other
+  AI sub-switch too.
