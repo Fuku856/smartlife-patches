@@ -6,11 +6,15 @@ import android.content.Context;
 import android.content.ContextWrapper;
 import android.content.Intent;
 import android.content.res.ColorStateList;
+import android.graphics.Color;
+import android.graphics.Typeface;
+import android.net.Uri;
 import android.util.Log;
 import android.util.TypedValue;
 import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
+import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.SeekBar;
@@ -112,8 +116,8 @@ public final class SmartLifeSettingsScreen {
             }
             if (SmartLifeSettings.isPatchApplied(SmartLifeSettings.PATCH_HIDE_SCENE_RECOMMENDATIONS)) {
                 smartRows.add(toggleRow(context, tracker,
-                        text("シーンのお勧めを非表示", "Hide scene recommendations"),
-                        text("自動化・ワンクリック実行の一覧の下に出る「お勧め」を表示しません。",
+                        text("シーンのおすすめを非表示", "Hide scene recommendations"),
+                        text("自動化・ワンクリック実行の一覧の下に出る「おすすめ」を表示しません。",
                                 "Hide the recommended scenes under the automation and tap-to-run lists."),
                         SmartLifeSettings.KEY_HIDE_SCENE_RECOMMENDATIONS, true, null));
             }
@@ -200,6 +204,8 @@ public final class SmartLifeSettingsScreen {
             note.setAlpha(0.6f);
             root.addView(note);
 
+            addAboutSection(context, root);
+
             // Every value is committed as soon as it changes, so "Save" only closes the screen.
             new AlertDialog.Builder(context)
                     .setTitle("SmartLife Patches")
@@ -217,16 +223,157 @@ public final class SmartLifeSettingsScreen {
     private static boolean addSection(LinearLayout root, Context context, String title,
                                       List<View> rows, boolean hasPreviousSection) {
         if (rows.isEmpty()) return false;
+        if (hasPreviousSection) root.addView(divider(context));
+
         TextView header = new TextView(context);
         header.setText(title);
-        header.setTextSize(13);
-        header.setAlpha(0.7f);
-        header.setPadding(0, hasPreviousSection ? dp(context, 18) : 0, 0, dp(context, 2));
+        header.setTextSize(14);
+        header.setTypeface(Typeface.DEFAULT_BOLD);
+        // Category titles in the accent color, as in Android preference screens; without a
+        // usable accent, the dimmed text color used before.
+        Integer accent = accentColor(context);
+        if (accent != null) {
+            header.setTextColor(accent);
+        } else {
+            header.setAlpha(0.7f);
+        }
+        header.setPadding(0, hasPreviousSection ? dp(context, 14) : 0, 0, dp(context, 2));
         root.addView(header);
         for (View row : rows) {
             root.addView(row);
         }
         return true;
+    }
+
+    /** Version and repository link, at the bottom of the screen. Values come from Gradle. */
+    private static void addAboutSection(Context context, LinearLayout root) {
+        List<View> aboutRows = new ArrayList<>();
+        aboutRows.add(infoRow(context, "SmartLife Patches",
+                "v" + BuildConfig.PATCHES_VERSION + "  ·  by " + BuildConfig.PATCHES_AUTHOR
+                        + "  ·  " + BuildConfig.PATCHES_LICENSE, null, false));
+        aboutRows.add(infoRow(context, "GitHub", BuildConfig.PATCHES_REPOSITORY,
+                "https://github.com/" + BuildConfig.PATCHES_REPOSITORY, true));
+        addSection(root, context, text("このパッチについて", "About"), aboutRows, true);
+    }
+
+    /**
+     * A row with a title and a summary. With a {@code url} it opens that link when tapped;
+     * {@code gitHubIcon} shows the GitHub mark in front of the texts.
+     */
+    private static View infoRow(final Context context, String title, String summary,
+                                final String url, boolean gitHubIcon) {
+        LinearLayout row = new LinearLayout(context);
+        row.setOrientation(LinearLayout.HORIZONTAL);
+        row.setGravity(Gravity.CENTER_VERTICAL);
+        row.setPadding(0, dp(context, 10), 0, dp(context, 10));
+
+        LinearLayout texts = new LinearLayout(context);
+        texts.setOrientation(LinearLayout.VERTICAL);
+        texts.setLayoutParams(new LinearLayout.LayoutParams(
+                0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+
+        TextView t = new TextView(context);
+        t.setText(title);
+        t.setTextSize(16);
+        texts.addView(t);
+
+        TextView s = new TextView(context);
+        s.setText(summary);
+        s.setTextSize(12);
+        s.setAlpha(0.6f);
+        texts.addView(s);
+
+        if (gitHubIcon) {
+            int size = dp(context, 24);
+            ImageView image = new ImageView(context);
+            // Follow the text color so the mark stays visible in dark mode.
+            image.setImageDrawable(new GitHubIcon(t.getCurrentTextColor(), size));
+            // Decorative: the row's texts already say "GitHub" to screen readers.
+            image.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+            LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(size, size);
+            params.rightMargin = dp(context, 14);
+            row.addView(image, params);
+        }
+        row.addView(texts);
+
+        if (url != null) {
+            TypedValue ripple = new TypedValue();
+            if (context.getTheme().resolveAttribute(
+                    android.R.attr.selectableItemBackground, ripple, true)) {
+                row.setBackgroundResource(ripple.resourceId);
+            }
+            row.setOnClickListener(v -> openUrl(context, url));
+        }
+        return row;
+    }
+
+    private static void openUrl(Context context, String url) {
+        try {
+            Intent intent = new Intent(Intent.ACTION_VIEW, Uri.parse(url));
+            // The view's context is often a ContextThemeWrapper around the Activity; start from
+            // the Activity so the browser opens on top of the app instead of as a new task.
+            Activity activity = findActivity(context);
+            if (activity != null) {
+                activity.startActivity(intent);
+            } else {
+                intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                context.startActivity(intent);
+            }
+        } catch (Throwable e) {
+            Toast.makeText(context, text("リンクを開けませんでした", "Could not open the link"),
+                    Toast.LENGTH_SHORT).show();
+        }
+    }
+
+    /**
+     * The theme's accent color, or null when the theme has none or it would not be readable.
+     * The attribute can hold a color or a reference to a color state list; reading
+     * {@link TypedValue#data} of the latter gives a resource index, not a color.
+     */
+    private static Integer accentColor(Context context) {
+        try {
+            TypedValue value = new TypedValue();
+            if (!context.getTheme().resolveAttribute(android.R.attr.colorAccent, value, true)) {
+                return null;
+            }
+            int color;
+            if (value.type >= TypedValue.TYPE_FIRST_COLOR_INT
+                    && value.type <= TypedValue.TYPE_LAST_COLOR_INT) {
+                color = value.data;
+            } else if (value.resourceId != 0) {
+                color = context.getColorStateList(value.resourceId).getDefaultColor();
+            } else {
+                return null;
+            }
+            // The background is the opposite of the text color: dark text means a light
+            // background. Skip an accent that would nearly vanish on it.
+            boolean lightBackground = luminance(new TextView(context).getCurrentTextColor()) < 0.5f;
+            float accentLuminance = luminance(color);
+            if (Color.alpha(color) < 0x80
+                    || (lightBackground ? accentLuminance > 0.85f : accentLuminance < 0.15f)) {
+                return null;
+            }
+            return color;
+        } catch (Throwable ignored) {
+        }
+        return null;
+    }
+
+    private static float luminance(int color) {
+        return (0.299f * Color.red(color) + 0.587f * Color.green(color)
+                + 0.114f * Color.blue(color)) / 255f;
+    }
+
+    /** A thin line between categories, in a faint shade of the text color (works in dark mode). */
+    private static View divider(Context context) {
+        View line = new View(context);
+        int textColor = new TextView(context).getCurrentTextColor();
+        line.setBackgroundColor((textColor & 0x00FFFFFF) | 0x1F000000);
+        LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, Math.max(1, dp(context, 1)));
+        params.topMargin = dp(context, 10);
+        line.setLayoutParams(params);
+        return line;
     }
 
     private static void setRowsEnabled(List<View> rows, boolean enabled) {
@@ -346,20 +493,21 @@ public final class SmartLifeSettingsScreen {
         final int step = range[2];
         final int[] pending = {SmartLifeSettings.rangedInt(key, range)};
 
-        TypedValue accent = new TypedValue();
-        context.getTheme().resolveAttribute(android.R.attr.colorAccent, accent, true);
+        Integer accent = accentColor(context);
 
         final TextView current = new TextView(context);
         current.setGravity(Gravity.CENTER);
         current.setTextSize(16);
-        current.setTextColor(accent.data);
+        if (accent != null) current.setTextColor(accent);
         current.setText(pending[0] + unit);
 
         final SeekBar seekBar = new SeekBar(context);
         seekBar.setMax((range[1] - min) / step);
         seekBar.setProgress((pending[0] - min) / step);
-        seekBar.setProgressTintList(ColorStateList.valueOf(accent.data));
-        seekBar.setThumbTintList(ColorStateList.valueOf(accent.data));
+        if (accent != null) {
+            seekBar.setProgressTintList(ColorStateList.valueOf(accent));
+            seekBar.setThumbTintList(ColorStateList.valueOf(accent));
+        }
         seekBar.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
             @Override
             public void onProgressChanged(SeekBar bar, int progress, boolean fromUser) {
