@@ -327,3 +327,30 @@ assistant can stay while the badge goes. Analysed on 7.12.6 only.
   applied-patch ID `hide_ai_plus_badge`). `ConfigOverrides` cannot do this: `show_home_plus`
   is a key inside a JSON string, and overriding `ai_assistant_cfg` would change every other
   AI sub-switch too.
+
+## 2026-12-03: Redesigned settings screen
+
+The settings screen moved from a small `AlertDialog` to a full-screen layout in the style of
+Morphe's and recent Android settings screens. Everything is still built in code (no resources).
+
+- **Window**: a `Dialog` with `Theme_Material[_Light]_NoActionBar`, full screen, drawn behind
+  transparent system bars (insets applied as padding). Status/navigation bar icons follow the
+  mode; on Android 7 in light mode the navigation bar gets a dark scrim, since it has no dark
+  icons. Opens with a fade and slide; the back arrow, back key and (Android 13+) the
+  `OnBackInvokedCallback` close it the same way.
+- **Colors** (`SettingsPalette`): light/dark comes from the Activity's `uiMode` (the app's own
+  dark-mode setting), as in `GlassDrawable`. Dark mode uses a black background, or the app's
+  window background when it is a dark plain color; cards are a lighter shade of it. The accent
+  is the theme's `colorAccent` when it is readable and saturated, else a fixed blue.
+- **Layout**: top bar (back arrow, title that appears once the large title scrolls away),
+  large title and summary, category headers in the accent color, rows on rounded cards with
+  hairline dividers. Navigation bar settings use two cards: Liquid Glass with its sub-settings,
+  and the tab toggles.
+- **Switch** (`ModernSwitch`): a Material 3 style switch drawn in code, identical on every API
+  level. The whole row is the control: it takes the tap and is exposed to accessibility as a
+  checkable `Switch`.
+- **Sliders**: inline instead of a separate dialog, with a value chip, the range under the
+  track and "Reset" while the value differs from the default. The value is saved when the
+  slider is let go (or immediately for keyboard/accessibility changes).
+- **Restart**: a floating bar with a "Restart" button appears while a change is pending; the
+  restart dialog on close is unchanged (`ChangeTracker`).
