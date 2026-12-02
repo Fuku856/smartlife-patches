@@ -115,6 +115,9 @@ public final class SmartLifeSettingsScreen {
         private View restartBar;
         private int bottomInset;
         private boolean closing;
+        /** "Later" was chosen in the restart prompt: closing no longer asks. */
+        private boolean restartDeclined;
+        private Dialog restartPrompt;
         private boolean restarting;
         private boolean restartBarShown;
 
@@ -214,9 +217,6 @@ public final class SmartLifeSettingsScreen {
 
             dialog.setContentView(root);
             setUpWindow(dialog.getWindow());
-            dialog.setOnDismissListener(d -> {
-                if (!restarting && tracker.changed()) showRestartDialog();
-            });
             dialog.show();
 
             root.setAlpha(0f);
@@ -262,8 +262,17 @@ public final class SmartLifeSettingsScreen {
             }
         }
 
+        /**
+         * Back arrow and back key. With a change still waiting for a restart, the screen stays
+         * open and asks first; it closes once "Later" or "Restart" is chosen.
+         */
         private void close() {
             if (closing) return;
+            if (!restartDeclined && tracker.changed()) {
+                if (restartPrompt != null && restartPrompt.isShowing()) return;
+                // Never trap the user on the screen if the prompt cannot be shown.
+                if (showRestartDialog()) return;
+            }
             closing = true;
             try {
                 root.animate().alpha(0f).translationY(p.dp(24)).setDuration(160)
@@ -869,18 +878,18 @@ public final class SmartLifeSettingsScreen {
         }
 
         /**
-         * Asked when the screen closes with a change still waiting for a restart (every setting
-         * is read once per process). Drawn like the screen: a rounded card in the same colors,
-         * "Later" as a text button and "Restart" filled with the accent.
+         * Asked over the screen when it is closed with a change still waiting for a restart
+         * (every setting is read once per process). "Later" closes the screen without
+         * restarting; back dismisses only the prompt, so the screen cannot be left without a
+         * choice. Drawn like the screen: a rounded card in the same colors, "Later" as a text
+         * button and "Restart" filled with the accent. Returns false if it could not be shown.
          */
-        private void showRestartDialog() {
+        private boolean showRestartDialog() {
             try {
-                Activity activity = SettingsPalette.findActivity(context);
-                if (activity != null && (activity.isFinishing() || activity.isDestroyed())) return;
-
                 final Dialog prompt = new Dialog(context, p.dark
                         ? android.R.style.Theme_Material_Dialog_NoActionBar
                         : android.R.style.Theme_Material_Light_Dialog_NoActionBar);
+                prompt.setCanceledOnTouchOutside(false);
                 Context themed = prompt.getContext();
 
                 LinearLayout card = new LinearLayout(themed);
@@ -913,10 +922,21 @@ public final class SmartLifeSettingsScreen {
                 buttons.setOrientation(LinearLayout.HORIZONTAL);
                 buttons.setGravity(Gravity.END | Gravity.CENTER_VERTICAL);
                 TextView later = button(themed, text("後で", "Later"), false);
-                later.setOnClickListener(v -> prompt.dismiss());
+                later.setOnClickListener(v -> {
+                    restartDeclined = true;
+                    prompt.dismiss();
+                    close();
+                });
                 buttons.addView(later);
                 TextView restart = button(themed, text("再起動", "Restart"), true);
-                restart.setOnClickListener(v -> restartApp(context));
+                restart.setOnClickListener(v -> {
+                    restarting = true;
+                    restartApp(context);
+                    // Only reached when the restart failed (a toast says so): let it close.
+                    restarting = false;
+                    restartDeclined = true;
+                    prompt.dismiss();
+                });
                 LinearLayout.LayoutParams restartParams = new LinearLayout.LayoutParams(
                         ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
                 restartParams.setMarginStart(p.dp(8));
@@ -933,13 +953,17 @@ public final class SmartLifeSettingsScreen {
                     window.setBackgroundDrawable(new ColorDrawable(Color.TRANSPARENT));
                 }
                 prompt.show();
+                restartPrompt = prompt;
                 // Set after show(), which would otherwise apply the theme's width.
                 if (window != null) {
                     int screenWidth = context.getResources().getDisplayMetrics().widthPixels;
                     window.setLayout(Math.min(screenWidth - p.dp(48), p.dp(400)),
                             ViewGroup.LayoutParams.WRAP_CONTENT);
                 }
-            } catch (Throwable ignored) {
+                return true;
+            } catch (Throwable t) {
+                Log.w(SmartLifeSettings.LOG_TAG, "Failed to show the restart prompt", t);
+                return false;
             }
         }
 
