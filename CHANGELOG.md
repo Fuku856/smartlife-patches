@@ -1,3 +1,9 @@
+## [1.3.0-dev.4](https://github.com/Fuku856/smartlife-patches/compare/v1.3.0-dev.3...v1.3.0-dev.4) (2026-12-02)
+
+### 🐛 Bug Fixes
+
+* show only applied patches in settings and restructure sections ([7deae9a](https://github.com/Fuku856/smartlife-patches/commit/7deae9a1842957a78e4f9d03acf2202cd8052dd1))
+
 ## [1.3.0-dev.3](https://github.com/Fuku856/smartlife-patches/compare/v1.3.0-dev.2...v1.3.0-dev.3) (2026-12-01)
 
 ### 🐛 Bug Fixes
