@@ -6,6 +6,7 @@ import android.content.Context;
 import android.content.ContextWrapper;
 import android.content.Intent;
 import android.content.res.ColorStateList;
+import android.graphics.Typeface;
 import android.net.Uri;
 import android.util.Log;
 import android.util.TypedValue;
@@ -114,8 +115,8 @@ public final class SmartLifeSettingsScreen {
             }
             if (SmartLifeSettings.isPatchApplied(SmartLifeSettings.PATCH_HIDE_SCENE_RECOMMENDATIONS)) {
                 smartRows.add(toggleRow(context, tracker,
-                        text("シーンのお勧めを非表示", "Hide scene recommendations"),
-                        text("自動化・ワンクリック実行の一覧の下に出る「お勧め」を表示しません。",
+                        text("シーンのおすすめを非表示", "Hide scene recommendations"),
+                        text("自動化・ワンクリック実行の一覧の下に出る「おすすめ」を表示しません。",
                                 "Hide the recommended scenes under the automation and tap-to-run lists."),
                         SmartLifeSettings.KEY_HIDE_SCENE_RECOMMENDATIONS, true, null));
             }
@@ -221,11 +222,18 @@ public final class SmartLifeSettingsScreen {
     private static boolean addSection(LinearLayout root, Context context, String title,
                                       List<View> rows, boolean hasPreviousSection) {
         if (rows.isEmpty()) return false;
+        if (hasPreviousSection) root.addView(divider(context));
+
         TextView header = new TextView(context);
         header.setText(title);
-        header.setTextSize(13);
-        header.setAlpha(0.7f);
-        header.setPadding(0, hasPreviousSection ? dp(context, 18) : 0, 0, dp(context, 2));
+        header.setTextSize(14);
+        header.setTypeface(Typeface.DEFAULT_BOLD);
+        // Category titles in the accent color, as in Android preference screens.
+        TypedValue accent = new TypedValue();
+        if (context.getTheme().resolveAttribute(android.R.attr.colorAccent, accent, true)) {
+            header.setTextColor(accent.data);
+        }
+        header.setPadding(0, hasPreviousSection ? dp(context, 14) : 0, 0, dp(context, 2));
         root.addView(header);
         for (View row : rows) {
             root.addView(row);
@@ -303,6 +311,18 @@ public final class SmartLifeSettingsScreen {
             Toast.makeText(context, text("リンクを開けませんでした", "Could not open the link"),
                     Toast.LENGTH_SHORT).show();
         }
+    }
+
+    /** A thin line between categories, in a faint shade of the text color (works in dark mode). */
+    private static View divider(Context context) {
+        View line = new View(context);
+        int textColor = new TextView(context).getCurrentTextColor();
+        line.setBackgroundColor((textColor & 0x00FFFFFF) | 0x1F000000);
+        LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, Math.max(1, dp(context, 1)));
+        params.topMargin = dp(context, 10);
+        line.setLayoutParams(params);
+        return line;
     }
 
     private static void setRowsEnabled(List<View> rows, boolean enabled) {
