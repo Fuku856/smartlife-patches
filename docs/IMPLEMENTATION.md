@@ -352,5 +352,6 @@ Morphe's and recent Android settings screens. Everything is still built in code 
 - **Sliders**: inline instead of a separate dialog, with a value chip, the range under the
   track and "Reset" while the value differs from the default. The value is saved when the
   slider is let go (or immediately for keyboard/accessibility changes).
-- **Restart**: a floating bar with a "Restart" button appears while a change is pending; the
-  restart dialog on close is unchanged (`ChangeTracker`).
+- **Restart**: a floating bar with a "Restart" button appears while a change is pending. Closing
+  the screen with a change still pending (`ChangeTracker`) asks again in a dialog drawn in the
+  same style (rounded card, "Later" text button, accent-filled "Restart"), not an `AlertDialog`.

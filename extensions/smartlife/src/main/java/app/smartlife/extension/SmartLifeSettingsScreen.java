@@ -2,7 +2,6 @@ package app.smartlife.extension;
 
 import android.annotation.SuppressLint;
 import android.app.Activity;
-import android.app.AlertDialog;
 import android.app.Dialog;
 import android.content.Context;
 import android.content.Intent;
@@ -216,7 +215,7 @@ public final class SmartLifeSettingsScreen {
             dialog.setContentView(root);
             setUpWindow(dialog.getWindow());
             dialog.setOnDismissListener(d -> {
-                if (!restarting && tracker.changed()) showRestartDialog(context);
+                if (!restarting && tracker.changed()) showRestartDialog();
             });
             dialog.show();
 
@@ -828,20 +827,7 @@ public final class SmartLifeSettingsScreen {
             bar.addView(message, new LinearLayout.LayoutParams(
                     0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
 
-            TextView button = new TextView(ui);
-            button.setText(text("再起動", "Restart"));
-            button.setTextColor(p.onAccent);
-            button.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14);
-            button.setTypeface(MEDIUM);
-            button.setGravity(Gravity.CENTER);
-            button.setMinHeight(p.dp(40));
-            button.setPadding(p.dp(20), p.dp(8), p.dp(20), p.dp(8));
-            GradientDrawable pill = new GradientDrawable();
-            pill.setColor(p.accent);
-            pill.setCornerRadius(p.dp(20));
-            button.setBackground(new RippleDrawable(
-                    ColorStateList.valueOf(SettingsPalette.withAlpha(p.onAccent, 0.24f)),
-                    pill, null));
+            TextView button = button(ui, text("再起動", "Restart"), true);
             button.setOnClickListener(v -> {
                 restarting = true;
                 restartApp(context);
@@ -852,6 +838,109 @@ public final class SmartLifeSettingsScreen {
             buttonParams.setMarginStart(p.dp(12));
             bar.addView(button, buttonParams);
             return bar;
+        }
+
+        /**
+         * A pill-shaped button: {@code filled} with the accent for the main action, otherwise
+         * accent text only, as in Material 3 dialogs.
+         */
+        private TextView button(Context themed, String label, boolean filled) {
+            TextView button = new TextView(themed);
+            button.setText(label);
+            button.setTextColor(filled ? p.onAccent : p.accent);
+            button.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14);
+            button.setTypeface(MEDIUM);
+            button.setGravity(Gravity.CENTER);
+            button.setMinHeight(p.dp(40));
+            button.setMinWidth(p.dp(64));
+            button.setPadding(p.dp(20), p.dp(8), p.dp(20), p.dp(8));
+            GradientDrawable pill = new GradientDrawable();
+            pill.setColor(filled ? p.accent : Color.TRANSPARENT);
+            pill.setCornerRadius(p.dp(20));
+            GradientDrawable mask = new GradientDrawable();
+            mask.setColor(Color.WHITE);
+            mask.setCornerRadius(p.dp(20));
+            int rippleColor = filled
+                    ? SettingsPalette.withAlpha(p.onAccent, 0.24f)
+                    : SettingsPalette.withAlpha(p.accent, 0.16f);
+            button.setBackground(new RippleDrawable(
+                    ColorStateList.valueOf(rippleColor), pill, mask));
+            return button;
+        }
+
+        /**
+         * Asked when the screen closes with a change still waiting for a restart (every setting
+         * is read once per process). Drawn like the screen: a rounded card in the same colors,
+         * "Later" as a text button and "Restart" filled with the accent.
+         */
+        private void showRestartDialog() {
+            try {
+                Activity activity = SettingsPalette.findActivity(context);
+                if (activity != null && (activity.isFinishing() || activity.isDestroyed())) return;
+
+                final Dialog prompt = new Dialog(context, p.dark
+                        ? android.R.style.Theme_Material_Dialog_NoActionBar
+                        : android.R.style.Theme_Material_Light_Dialog_NoActionBar);
+                Context themed = prompt.getContext();
+
+                LinearLayout card = new LinearLayout(themed);
+                card.setOrientation(LinearLayout.VERTICAL);
+                card.setPadding(p.dp(24), p.dp(24), p.dp(16), p.dp(16));
+                GradientDrawable shape = new GradientDrawable();
+                // A step lighter than the cards in dark mode, so it stands out from the screen.
+                shape.setColor(p.dark ? SettingsPalette.blend(p.surface, Color.WHITE, 0.06f)
+                        : p.surface);
+                shape.setCornerRadius(p.dp(28));
+                card.setBackground(shape);
+
+                TextView title = new TextView(themed);
+                title.setText(text("再起動が必要です", "Restart required"));
+                title.setTextColor(p.text);
+                title.setTextSize(TypedValue.COMPLEX_UNIT_SP, 22);
+                title.setPadding(0, 0, p.dp(8), 0);
+                card.addView(title);
+
+                TextView message = new TextView(themed);
+                message.setText(text("変更を反映するにはアプリを再起動してください。",
+                        "Restart the app to apply the changes."));
+                message.setTextColor(p.textSecondary);
+                message.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14);
+                message.setLineSpacing(p.dp(2), 1f);
+                message.setPadding(0, p.dp(14), p.dp(8), 0);
+                card.addView(message);
+
+                LinearLayout buttons = new LinearLayout(themed);
+                buttons.setOrientation(LinearLayout.HORIZONTAL);
+                buttons.setGravity(Gravity.END | Gravity.CENTER_VERTICAL);
+                TextView later = button(themed, text("後で", "Later"), false);
+                later.setOnClickListener(v -> prompt.dismiss());
+                buttons.addView(later);
+                TextView restart = button(themed, text("再起動", "Restart"), true);
+                restart.setOnClickListener(v -> restartApp(context));
+                LinearLayout.LayoutParams restartParams = new LinearLayout.LayoutParams(
+                        ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+                restartParams.setMarginStart(p.dp(8));
+                buttons.addView(restart, restartParams);
+                LinearLayout.LayoutParams buttonsParams = new LinearLayout.LayoutParams(
+                        ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+                buttonsParams.topMargin = p.dp(24);
+                card.addView(buttons, buttonsParams);
+
+                prompt.setContentView(card);
+                Window window = prompt.getWindow();
+                // The card draws its own rounded background.
+                if (window != null) {
+                    window.setBackgroundDrawable(new ColorDrawable(Color.TRANSPARENT));
+                }
+                prompt.show();
+                // Set after show(), which would otherwise apply the theme's width.
+                if (window != null) {
+                    int screenWidth = context.getResources().getDisplayMetrics().widthPixels;
+                    window.setLayout(Math.min(screenWidth - p.dp(48), p.dp(400)),
+                            ViewGroup.LayoutParams.WRAP_CONTENT);
+                }
+            } catch (Throwable ignored) {
+            }
         }
 
         private void updateRestartBar() {
@@ -956,22 +1045,6 @@ public final class SmartLifeSettingsScreen {
 
         boolean changed() {
             return !initial.equals(current);
-        }
-    }
-
-    /** Every setting is read once per process, so a change needs an app restart to apply. */
-    private static void showRestartDialog(final Context context) {
-        try {
-            Activity activity = SettingsPalette.findActivity(context);
-            if (activity != null && (activity.isFinishing() || activity.isDestroyed())) return;
-            new AlertDialog.Builder(context)
-                    .setTitle(text("再起動が必要です", "Restart required"))
-                    .setMessage(text("変更を反映するにはアプリを再起動してください。",
-                            "Restart the app to apply the changes."))
-                    .setPositiveButton(text("再起動", "Restart"), (d, which) -> restartApp(context))
-                    .setNegativeButton(text("後で", "Later"), null)
-                    .show();
-        } catch (Throwable ignored) {
         }
     }
 
