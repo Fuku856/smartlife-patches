@@ -16,6 +16,7 @@ private const val APPLIED_MARKER = "@smartlife-applied-patches@"
 
 // Patch IDs written into SmartLifeSettings.appliedPatchesSpec(); keep in sync with SmartLifeSettings.java.
 internal const val PATCH_HIDE_AI = "hide_ai"
+internal const val PATCH_HIDE_AI_PLUS_BADGE = "hide_ai_plus_badge"
 internal const val PATCH_HIDE_HOME_RECOMMENDATIONS = "hide_home_recommendations"
 internal const val PATCH_HIDE_SMART_APP_TAB = "hide_smart_app_tab"
 internal const val PATCH_HIDE_SCENE_RECOMMENDATIONS = "hide_scene_recommendations"

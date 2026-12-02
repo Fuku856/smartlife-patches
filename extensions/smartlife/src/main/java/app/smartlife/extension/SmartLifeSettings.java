@@ -31,6 +31,7 @@ public final class SmartLifeSettings {
 
     // Patch IDs recorded at patch time by appliedPatchesPatch; keep in sync with AppliedPatchesPatch.kt.
     static final String PATCH_HIDE_AI = "hide_ai";
+    static final String PATCH_HIDE_AI_PLUS_BADGE = "hide_ai_plus_badge";
     static final String PATCH_HIDE_HOME_RECOMMENDATIONS = "hide_home_recommendations";
     static final String PATCH_HIDE_SMART_APP_TAB = "hide_smart_app_tab";
     static final String PATCH_HIDE_SCENE_RECOMMENDATIONS = "hide_scene_recommendations";
@@ -38,6 +39,7 @@ public final class SmartLifeSettings {
     static final String PATCH_LIQUID_GLASS = "liquid_glass_navigation";
 
     static final String KEY_HIDE_AI = "hide_ai_assistant";
+    static final String KEY_HIDE_AI_PLUS_BADGE = "hide_ai_plus_badge";
     static final String KEY_HIDE_HOME_RECOMMENDATIONS = "hide_home_recommendations";
     static final String KEY_HIDE_SMART_APP_TAB = "hide_smart_app_tab";
     static final String KEY_HIDE_SCENE_RECOMMENDATIONS = "hide_scene_recommendations";
@@ -188,6 +190,15 @@ public final class SmartLifeSettings {
      */
     public static boolean hideAiAssistant() {
         return cachedToggle(KEY_HIDE_AI, true);
+    }
+
+    /**
+     * Called from the patched AI Plus badge check (the "Plus" item next to the home "+" button).
+     * Only matters while the AI assistant is shown: the app never shows the badge without it.
+     * Default: hidden.
+     */
+    public static boolean hideAiPlusBadge() {
+        return cachedToggle(KEY_HIDE_AI_PLUS_BADGE, true);
     }
 
     /** Called from the patched home "おすすめ" (FindMore) card builder. Default: hidden. */
