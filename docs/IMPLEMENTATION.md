@@ -358,3 +358,7 @@ Morphe's and recent Android settings screens. Everything is still built in code 
   not an `AlertDialog`. "Later" closes the screen; back only dismisses the prompt (taps outside
   it are ignored), so the screen cannot be left without a choice. If the prompt cannot be shown, the
   screen just closes.
+- **Activity recreation**: the screen is a dialog of the Activity that opened it. An
+  `ActivityLifecycleCallbacks` watcher dismisses the screen and the restart prompt when that
+  Activity is destroyed (e.g. recreated by a dark-mode change), so the window does not leak, and
+  shows a toast when a change is still waiting for a restart.

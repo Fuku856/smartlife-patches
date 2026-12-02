@@ -43,11 +43,14 @@ final class ModernSwitch extends CompoundButton {
 
     @Override
     public void setChecked(boolean checked) {
-        boolean changed = checked != isChecked();
         super.setChecked(checked);
         // The superclass constructor calls this before the fields exist.
-        if (palette == null || !changed) return;
-        float target = checked ? 1f : 0f;
+        if (palette == null) return;
+        // Aim at the state after super, not at the argument: a listener may have reverted the
+        // switch from inside super (a nested setChecked), and that state must win.
+        float target = isChecked() ? 1f : 0f;
+        boolean running = animator != null && animator.isRunning();
+        if (position == target && !running) return;
         if (animator != null) animator.cancel();
         if (!isAttachedToWindow() || !isLaidOut()) {
             position = target;

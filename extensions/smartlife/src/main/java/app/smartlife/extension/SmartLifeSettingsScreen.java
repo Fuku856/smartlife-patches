@@ -2,6 +2,7 @@ package app.smartlife.extension;
 
 import android.annotation.SuppressLint;
 import android.app.Activity;
+import android.app.Application;
 import android.app.Dialog;
 import android.content.Context;
 import android.content.Intent;
@@ -14,6 +15,7 @@ import android.graphics.drawable.GradientDrawable;
 import android.graphics.drawable.RippleDrawable;
 import android.net.Uri;
 import android.os.Build;
+import android.os.Bundle;
 import android.util.Log;
 import android.util.TypedValue;
 import android.view.Gravity;
@@ -23,6 +25,7 @@ import android.view.Window;
 import android.view.WindowInsets;
 import android.view.WindowInsetsController;
 import android.view.WindowManager;
+import android.view.accessibility.AccessibilityEvent;
 import android.view.accessibility.AccessibilityNodeInfo;
 import android.window.OnBackInvokedDispatcher;
 import android.view.animation.DecelerateInterpolator;
@@ -118,8 +121,8 @@ public final class SmartLifeSettingsScreen {
         /** "Later" was chosen in the restart prompt: closing no longer asks. */
         private boolean restartDeclined;
         private Dialog restartPrompt;
-        private boolean restarting;
         private boolean restartBarShown;
+        private Application.ActivityLifecycleCallbacks activityWatcher;
 
         Screen(Context context) {
             this.context = context;
@@ -217,7 +220,9 @@ public final class SmartLifeSettingsScreen {
 
             dialog.setContentView(root);
             setUpWindow(dialog.getWindow());
+            dialog.setOnDismissListener(d -> unwatchActivity());
             dialog.show();
+            watchActivity();
 
             root.setAlpha(0f);
             root.setTranslationY(p.dp(32));
@@ -287,6 +292,58 @@ public final class SmartLifeSettingsScreen {
                 if (dialog.isShowing()) dialog.dismiss();
             } catch (Throwable ignored) {
             }
+        }
+
+        /**
+         * The screen is a dialog of the Activity it was opened from, so it cannot outlive it.
+         * When that Activity is destroyed (for example recreated by a dark-mode or rotation
+         * change), the screen and the restart prompt are dismissed before the window would
+         * leak, and a pending change is mentioned in a toast, since the prompt is gone.
+         */
+        private void watchActivity() {
+            final Activity activity = SettingsPalette.findActivity(context);
+            if (activity == null) return;
+            activityWatcher = new Application.ActivityLifecycleCallbacks() {
+                @Override
+                public void onActivityDestroyed(Activity destroyed) {
+                    if (destroyed != activity) return;
+                    boolean pending = !restartDeclined && tracker.changed();
+                    unwatchActivity();
+                    try {
+                        if (restartPrompt != null && restartPrompt.isShowing()) {
+                            restartPrompt.dismiss();
+                        }
+                    } catch (Throwable ignored) {
+                    }
+                    dismiss();
+                    if (pending) {
+                        try {
+                            Toast.makeText(activity.getApplicationContext(),
+                                    text("設定の変更はアプリの再起動後に反映されます",
+                                            "The setting changes apply after the app restarts"),
+                                    Toast.LENGTH_LONG).show();
+                        } catch (Throwable ignored) {
+                        }
+                    }
+                }
+
+                @Override public void onActivityCreated(Activity a, Bundle state) {}
+                @Override public void onActivityStarted(Activity a) {}
+                @Override public void onActivityResumed(Activity a) {}
+                @Override public void onActivityPaused(Activity a) {}
+                @Override public void onActivityStopped(Activity a) {}
+                @Override public void onActivitySaveInstanceState(Activity a, Bundle state) {}
+            };
+            activity.getApplication().registerActivityLifecycleCallbacks(activityWatcher);
+        }
+
+        private void unwatchActivity() {
+            if (activityWatcher == null) return;
+            Activity activity = SettingsPalette.findActivity(context);
+            if (activity != null) {
+                activity.getApplication().unregisterActivityLifecycleCallbacks(activityWatcher);
+            }
+            activityWatcher = null;
         }
 
         // ---------------------------------------------------------------- top of the screen
@@ -638,6 +695,8 @@ public final class SmartLifeSettingsScreen {
             });
 
             setRipple(row, android.R.attr.selectableItemBackground);
+            // Focusable for keyboards and D-pads; only automatic from Android 8.
+            row.setFocusable(true);
             row.setOnClickListener(v -> {
                 if (v.isEnabled()) sw.toggle();
             });
@@ -649,6 +708,15 @@ public final class SmartLifeSettingsScreen {
                     info.setClassName(Switch.class.getName());
                     info.setCheckable(true);
                     info.setChecked(sw.isChecked());
+                }
+
+                // The click event carries the new state, so TalkBack reads it after a toggle
+                // (performClick sends it after the listener has switched).
+                @Override
+                public void onInitializeAccessibilityEvent(View host, AccessibilityEvent event) {
+                    super.onInitializeAccessibilityEvent(host, event);
+                    event.setClassName(Switch.class.getName());
+                    event.setChecked(sw.isChecked());
                 }
             });
             return row;
@@ -810,6 +878,7 @@ public final class SmartLifeSettingsScreen {
                 row.addView(open, params);
 
                 setRipple(row, android.R.attr.selectableItemBackground);
+                row.setFocusable(true);
                 row.setOnClickListener(v -> openUrl(context, url));
             }
             return row;
@@ -837,11 +906,7 @@ public final class SmartLifeSettingsScreen {
                     0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
 
             TextView button = button(ui, text("再起動", "Restart"), true);
-            button.setOnClickListener(v -> {
-                restarting = true;
-                restartApp(context);
-                restarting = false;
-            });
+            button.setOnClickListener(v -> restartApp(context));
             LinearLayout.LayoutParams buttonParams = new LinearLayout.LayoutParams(
                     ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
             buttonParams.setMarginStart(p.dp(12));
@@ -930,10 +995,8 @@ public final class SmartLifeSettingsScreen {
                 buttons.addView(later);
                 TextView restart = button(themed, text("再起動", "Restart"), true);
                 restart.setOnClickListener(v -> {
-                    restarting = true;
                     restartApp(context);
                     // Only reached when the restart failed (a toast says so): let it close.
-                    restarting = false;
                     restartDeclined = true;
                     prompt.dismiss();
                 });
