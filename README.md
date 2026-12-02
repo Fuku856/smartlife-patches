@@ -46,9 +46,9 @@ The bottom of the screen shows the patches version and a link to this repository
 ## 🩹 Patches list
 
 <!-- PATCHES_START EXPANDED -->
-> **[v1.3.0-dev.5](https://github.com/Fuku856/smartlife-patches/releases/tag/v1.3.0-dev.5)**&nbsp;&nbsp;•&nbsp;&nbsp;`dev`&nbsp;&nbsp;•&nbsp;&nbsp;10 patches total
+> **[v1.3.0-dev.6](https://github.com/Fuku856/smartlife-patches/releases/tag/v1.3.0-dev.6)**&nbsp;&nbsp;•&nbsp;&nbsp;`dev`&nbsp;&nbsp;•&nbsp;&nbsp;11 patches total
 <details open>
-<summary>📦 SmartLife&nbsp;&nbsp;•&nbsp;&nbsp;10 patches</summary>
+<summary>📦 SmartLife&nbsp;&nbsp;•&nbsp;&nbsp;11 patches</summary>
 <br>
 
 **🎯 Supported versions:**
@@ -59,6 +59,7 @@ The bottom of the screen shows the patches version and a link to this repository
 | 💊&nbsp;Patch | 📜&nbsp;Description | ⚙️&nbsp;Options |
 |----------|----------------|-----------|
 | [Disable telemetry](#disable-telemetry) | Disables Firebase Analytics/Crashlytics and automatic page tracking, and stops the app's analytics, log-upload and attribution subsystems from starting. | • Disable Firebase<br>• Disable page tracking<br>• Stop tracking subsystems |
+| [Hide AI Plus badge](#hide-ai-plus-badge) | Hides the AI "Plus" badge (the AI subscription trial entry) next to the "+" button at the top of the home tab, while keeping the AI assistant itself. The badge is always hidden while "Hide AI assistant" hides the AI assistant. This is a runtime toggle in the in-app "SmartLife Patches" settings screen. Hidden by default. |  |
 | [Hide AI assistant](#hide-ai-assistant) | Hides the "Hey Tuya" AI assistant added in app 7.0 (the AI bar on the home and smart tabs, the device-panel floating ball, the launcher shortcut and the other entry points). This is a runtime toggle: it can be turned on and off in the in-app "SmartLife Patches" settings screen (long-press the settings button in the profile tab, or the Settings screen toolbar). Hidden by default. |  |
 | [Hide Smart App tab](#hide-smart-app-tab) | Hides the "Smart App" tab (AI app builder) at the top of the smart tab. This is a runtime toggle in the in-app "SmartLife Patches" settings screen. Hidden by default. |  |
 | [Hide ads](#hide-ads) | Disables in-app ads (including the AdMob native ad on the home screen), promotional banners, ad push, and ad-related attribution. Stops the corresponding advertising subsystems and removes Home/Profile ad entries. | • Stop ad subsystems<br>• Remove Home/Profile ad entries<br>• Remove ad services (experimental) |

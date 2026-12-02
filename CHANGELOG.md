@@ -1,3 +1,9 @@
+## [1.3.0-dev.6](https://github.com/Fuku856/smartlife-patches/compare/v1.3.0-dev.5...v1.3.0-dev.6) (2026-12-02)
+
+### ✨ New Features
+
+* add a separate toggle to hide the AI Plus badge ([587233a](https://github.com/Fuku856/smartlife-patches/commit/587233a9949e966c6b7baa40d7380dc5dbaa6ed6))
+
 ## [1.3.0-dev.5](https://github.com/Fuku856/smartlife-patches/compare/v1.3.0-dev.4...v1.3.0-dev.5) (2026-12-02)
 
 ### 🐛 Bug Fixes
