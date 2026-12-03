@@ -1,3 +1,16 @@
+## [1.3.0-dev.7](https://github.com/Fuku856/smartlife-patches/compare/v1.3.0-dev.6...v1.3.0-dev.7) (2026-12-03)
+
+### 🐛 Bug Fixes
+
+* address review findings in the settings screen ([e3ad68a](https://github.com/Fuku856/smartlife-patches/commit/e3ad68abb47be0899f592aef7e32f8bf85a11248))
+* keep the liquid glass bar working on Android 7.x ([2cdf24f](https://github.com/Fuku856/smartlife-patches/commit/2cdf24f2e579e028cc5af5597119a30d767d8776))
+
+### ✨ New Features
+
+* ask about restarting before the settings screen closes ([331c066](https://github.com/Fuku856/smartlife-patches/commit/331c0667907737827dc3d4c7b10a0264eb9c3003))
+* draw the restart prompt in the new settings style ([516dcd7](https://github.com/Fuku856/smartlife-patches/commit/516dcd74f45d903cec3b7c74916edc394a9b54be))
+* redesign the patch settings screen ([355cf0e](https://github.com/Fuku856/smartlife-patches/commit/355cf0ee20d456c935367cff6095e4a1aac95a4c))
+
 ## [1.3.0-dev.6](https://github.com/Fuku856/smartlife-patches/compare/v1.3.0-dev.5...v1.3.0-dev.6) (2026-12-02)
 
 ### ✨ New Features
