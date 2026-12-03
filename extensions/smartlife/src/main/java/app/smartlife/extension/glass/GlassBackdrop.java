@@ -3,6 +3,7 @@
  */
 package app.smartlife.extension.glass;
 
+import android.annotation.TargetApi;
 import android.graphics.Canvas;
 import android.graphics.Color;
 import android.graphics.Paint;
@@ -16,6 +17,8 @@ import android.graphics.RuntimeShader;
 import android.view.View;
 import android.view.ViewGroup;
 
+/** Only created on Android 13+ (LiquidGlass.backdrop checks the version). */
+@TargetApi(33)
 final class GlassBackdrop implements LiquidGlass.Backdrop {
     private static final float SAMPLE_PADDING_DP = 64f;
     private static final float LENS_PADDING_DP = 24f;

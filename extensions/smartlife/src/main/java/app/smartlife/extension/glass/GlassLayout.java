@@ -150,7 +150,12 @@ final class GlassLayout implements ViewTreeObserver.OnGlobalLayoutListener {
         navigation.removeCallbacks(resume);
         navigation.removeCallbacks(deferredScan);
         scanScheduled = false;
+        // Reset the loop guard as resume would: a pause cut short by the detach must not leave
+        // the counters past their limits, or the first change after re-attaching pauses again.
         paused = false;
+        changingPasses = 0;
+        fightingPasses = 0;
+        written.clear();
     }
 
     private void hideDivider() {

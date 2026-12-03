@@ -3,7 +3,6 @@
  */
 package app.smartlife.extension.glass;
 
-import android.animation.ValueAnimator;
 import android.view.Choreographer;
 import android.view.View;
 
@@ -67,7 +66,7 @@ final class GlassSurfaceMotion implements Choreographer.FrameCallback {
     }
 
     private void scheduleFrame() {
-        if (!ValueAnimator.areAnimatorsEnabled()) {
+        if (!LiquidGlass.animatorsEnabled(view.getContext())) {
             engagement.snap(engagement.target);
             parallax.snap(0f);
             publish();
@@ -91,7 +90,7 @@ final class GlassSurfaceMotion implements Choreographer.FrameCallback {
     private void publish() {
         material.engagement = Math.max(0f, Math.min(1f, engagement.value));
         material.parallax = Math.max(-1f, Math.min(1f, parallax.value));
-        float expansion = ValueAnimator.areAnimatorsEnabled() ? material.engagement : 0f;
+        float expansion = LiquidGlass.animatorsEnabled(view.getContext()) ? material.engagement : 0f;
         view.setScaleX(restingScaleX * (1f + 0.018f * expansion));
         view.setScaleY(restingScaleY * (1f + 0.06f * expansion));
         view.setTranslationX(restingX + material.parallax * 6f * material.density);

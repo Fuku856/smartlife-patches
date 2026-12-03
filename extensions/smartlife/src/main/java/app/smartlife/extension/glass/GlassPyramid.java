@@ -3,12 +3,14 @@
  */
 package app.smartlife.extension.glass;
 
+import android.annotation.TargetApi;
 import android.graphics.RecordingCanvas;
 import android.graphics.RenderEffect;
 import android.graphics.RenderNode;
 import android.graphics.RuntimeShader;
 
 /** A live, cropped RenderNode backdrop with separately rasterized mip levels. */
+@TargetApi(33)
 final class GlassPyramid {
     private static final int MAX_LEVELS = 6;
     private static final int BASE_SCALE = 4;
